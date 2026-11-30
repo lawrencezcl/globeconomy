@@ -7,7 +7,30 @@
     "tickShort": "Tick",
     "releaseShort": "Release",
     "insightShort": "Insight",
-    "reconnecting": "Reconnecting…"
+    "reconnecting": "Reconnecting…",
+    "layersTitle": "Live globe layers",
+    "layer_quakes": "Quakes",
+    "layer_weather": "Weather",
+    "layer_iss": "ISS",
+    "layer_cinema": "Cinema"
+  },
+  "cinema": {
+    "earthCameraTitle": "Earth camera",
+    "tabSatellite": "Satellite",
+    "tabCityCams": "City cams",
+    "satelliteAlt": "NASA GIBS VIIRS true-color snapshot for today",
+    "radarTitle": "RainViewer global precipitation radar",
+    "satelliteSource": "NASA GIBS VIIRS (WVS snapshot) · hover for RainViewer radar",
+    "openLiveCam": "Open live cam",
+    "camAttribution": "{city}: {source} — public embed; GlobeConomy is not the broadcaster.",
+    "livingPowerTitle": "Living FX power",
+    "fxToday": "USD FX today",
+    "priceLevelIndex": "Price level",
+    "usaBenchmark": "USA≈100",
+    "illustrativeBasket": "$100 illustrative",
+    "usaSpendProxy": "vs US basket",
+    "illustrativeNote": "Illustrative only — Frankfurter FX × derived price level proxy; not official cost-of-living.",
+    "unavailable": "—"
   },
   "meta": {
     "title": "GlobeConomy — globeconomy.world",

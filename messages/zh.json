@@ -1,13 +1,36 @@
 {
   "live": {
     "demoBadge": "演示脉冲",
-    "tickerLabel": "模拟 live 经济脉冲滚动条",
+    "tickerLabel": "模拟 live 经济脉搏滚动条",
     "releaseToast": "模拟数据发布",
     "simulatedNote": "基于 WDI 快照的演示实时流，非真实市场行情。",
     "tickShort": "跳动",
     "releaseShort": "发布",
     "insightShort": "洞察",
-    "reconnecting": "正在重连…"
+    "reconnecting": "正在重连…",
+    "layersTitle": "实时地球图层",
+    "layer_quakes": "地震",
+    "layer_weather": "天气",
+    "layer_iss": "空间站",
+    "layer_cinema": "影院"
+  },
+  "cinema": {
+    "earthCameraTitle": "地球镜头",
+    "tabSatellite": "卫星",
+    "tabCityCams": "城市直播",
+    "satelliteAlt": "NASA GIBS VIIRS 当日真彩色快照",
+    "radarTitle": "RainViewer 全球降水雷达",
+    "satelliteSource": "NASA GIBS VIIRS（WVS 快照）· 悬停可看 RainViewer 雷达",
+    "openLiveCam": "打开直播",
+    "camAttribution": "{city}：{source} — 公共嵌入；GlobeConomy 非播出方。",
+    "livingPowerTitle": "实时购买力",
+    "fxToday": "今日 USD 汇率",
+    "priceLevelIndex": "价格水平",
+    "usaBenchmark": "美国≈100",
+    "illustrativeBasket": "$100 示意",
+    "usaSpendProxy": "相对美国篮子",
+    "illustrativeNote": "仅供示意 — Frankfurter 汇率 × 推导价格水平代理；非官方生活成本指数。",
+    "unavailable": "—"
   },
   "meta": {
     "title": "GlobeConomy — globeconomy.world",

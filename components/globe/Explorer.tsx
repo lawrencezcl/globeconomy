@@ -46,6 +46,17 @@ import {
 } from "@/components/live/LivePulseContext";
 import { LiveTicker } from "@/components/live/LiveTicker";
 import { PulseToasts } from "@/components/live/PulseToasts";
+import { LiveLayersBar } from "@/components/live/LiveLayersBar";
+import { EarthCameraBay } from "@/components/live/EarthCameraBay";
+import { LivingPowerStrip } from "@/components/live/LivingPowerStrip";
+import { CinemaAtmosphere } from "@/components/live/CinemaAtmosphere";
+import { useGlobeLiveData } from "@/components/live/useGlobeLiveData";
+import {
+  DEFAULT_LIVE_LAYERS,
+  type LiveLayerKey,
+  type LiveLayerToggles,
+} from "@/lib/cinema/types";
+import { buildGlobeLiveLayers } from "@/lib/cinema/globe-points";
 
 const GlobeView = dynamic(
   () =>
@@ -92,6 +103,31 @@ function ExplorerView() {
   const [constellationEnabled, setConstellationEnabled] = useState(false);
   const [constellationToast, setConstellationToast] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [liveLayers, setLiveLayers] =
+    useState<LiveLayerToggles>(DEFAULT_LIVE_LAYERS);
+
+  const toggleLiveLayer = useCallback((key: LiveLayerKey) => {
+    setLiveLayers((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
+
+  const { quakes, iss, weather } = useGlobeLiveData({
+    quakes: liveLayers.quakes,
+    weather: liveLayers.weather,
+    iss: liveLayers.iss,
+  });
+
+  const { points: livePoints, rings: liveRings } = useMemo(
+    () =>
+      buildGlobeLiveLayers({
+        quakes,
+        iss,
+        weather,
+        showQuakes: liveLayers.quakes,
+        showWeather: liveLayers.weather,
+        showIss: liveLayers.iss,
+      }),
+    [quakes, iss, weather, liveLayers.quakes, liveLayers.weather, liveLayers.iss],
+  );
 
   const toggleCommand = useCallback(
     () => setCommandOpen((v) => !v),
@@ -268,7 +304,13 @@ function ExplorerView() {
   );
 
   return (
-    <div className="relative h-[100dvh] w-full overflow-hidden bg-[#030712]">
+    <div
+      className={cn(
+        "relative h-[100dvh] w-full overflow-hidden bg-[#030712]",
+        liveLayers.cinema && "explorer-cinema-mode",
+      )}
+    >
+      <CinemaAtmosphere active={liveLayers.cinema} />
       <GlobeView
         locale={locale}
         selectedIsoA3={selectedIsoA3}
@@ -278,6 +320,9 @@ function ExplorerView() {
         year={year}
         heartbeatEnabled={heartbeatEnabled}
         constellationEnabled={constellationEnabled}
+        livePoints={livePoints}
+        liveRings={liveRings}
+        cinemaGlow={liveLayers.cinema}
         onCountriesLoaded={onCountriesLoaded}
         onSelectCountry={({ isoA3, name }) => selectByIso(isoA3, name)}
       />
@@ -393,7 +438,20 @@ function ExplorerView() {
             {tGlobe("insights")}
           </Button>
         </div>
+        <div className="pointer-events-auto">
+          <LiveLayersBar layers={liveLayers} onToggle={toggleLiveLayer} />
+        </div>
       </div>
+
+      {liveLayers.cinema && (
+        <div className="pointer-events-none absolute bottom-11 left-3 z-50 flex max-h-[min(50vh,28rem)] flex-col gap-2 sm:left-4 sm:bottom-[7.5rem]">
+          <EarthCameraBay isoA3={selectedIsoA3} />
+          <LivingPowerStrip
+            isoA3={selectedIsoA3}
+            countryName={selectedName}
+          />
+        </div>
+      )}
 
       {mode === "analyze" && !selectedIsoA3 && (
         <p className="pointer-events-none absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-md border border-amber-500/30 bg-amber-950/60 px-3 py-2 text-xs text-amber-100">
