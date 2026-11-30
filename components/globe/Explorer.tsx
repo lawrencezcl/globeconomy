@@ -1,6 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CommandPalette,
+  useCommandPaletteShortcut,
+} from "@/components/ui/CommandPalette";
+import { HudStatStrip } from "@/components/globe/HudStatStrip";
+import { GlobeLoading } from "@/components/globe/GlobeLoading";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -38,14 +44,7 @@ import { cn } from "@/lib/utils";
 const GlobeView = dynamic(
   () =>
     import("@/components/globe/GlobeView").then((m) => m.GlobeView),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="absolute inset-0 flex items-center justify-center bg-[#030712] text-sm text-zinc-400">
-        …
-      </div>
-    ),
-  },
+  { ssr: false, loading: () => <GlobeLoading /> },
 );
 
 type ExploreMode = "explore" | "analyze";
@@ -77,6 +76,13 @@ export function Explorer() {
   const [heartbeatEnabled, setHeartbeatEnabled] = useState(false);
   const [constellationEnabled, setConstellationEnabled] = useState(false);
   const [constellationToast, setConstellationToast] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  const toggleCommand = useCallback(
+    () => setCommandOpen((v) => !v),
+    [],
+  );
+  useCommandPaletteShortcut(toggleCommand);
 
   const metric = useMemo(
     () => parseMetric(searchParams.get("metric")),
@@ -278,8 +284,35 @@ export function Explorer() {
         </div>
       )}
 
-      <div className="pointer-events-none absolute left-3 top-[4.5rem] z-40 flex flex-col gap-2 sm:left-4">
-        <div className="pointer-events-auto flex rounded-md border border-white/10 bg-black/50 p-1 backdrop-blur-md">
+      {selectedIsoA3 && selectedName && (
+        <HudStatStrip
+          isoA3={selectedIsoA3}
+          countryName={selectedName}
+          year={year}
+          activeMetric={metric}
+        />
+      )}
+
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        countries={countries}
+        metric={metric}
+        selectedIsoA3={selectedIsoA3}
+        onSelectCountry={(iso, name) => selectByIso(iso, name)}
+        onMetricChange={(m) => syncUrl({ metric: m, year: defaultMapYear(m) })}
+        onApplyInsight={applyInsight}
+        onOpenRankings={() => setRankingsOpen(true)}
+        onOpenInsights={() => setInsightsOpen(true)}
+      />
+
+      <div
+        className={cn(
+          "pointer-events-none absolute left-3 z-40 flex flex-col gap-2 sm:left-4",
+          selectedIsoA3 ? "top-[7.75rem]" : "top-[4.5rem]",
+        )}
+      >
+        <div className="pointer-events-auto glass-panel-subtle flex p-1">
           {(["explore", "analyze"] as ExploreMode[]).map((m) => (
             <button
               key={m}
@@ -313,7 +346,7 @@ export function Explorer() {
             type="button"
             size="sm"
             variant="secondary"
-            className="gap-1 bg-black/50 backdrop-blur-md"
+            className="gap-1 border-0 bg-transparent shadow-none hover:bg-white/10"
             onClick={() => setRankingsOpen(true)}
           >
             <BarChart2 className="h-4 w-4" />
@@ -323,7 +356,7 @@ export function Explorer() {
             type="button"
             size="sm"
             variant="secondary"
-            className="gap-1 bg-black/50 backdrop-blur-md"
+            className="gap-1 border-0 bg-transparent shadow-none hover:bg-white/10"
             onClick={() => setInsightsOpen(true)}
           >
             <Lightbulb className="h-4 w-4" />

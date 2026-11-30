@@ -8,6 +8,24 @@
     "tagline": "globeconomy.world",
     "domain": "globeconomy.world"
   },
+  "command": {
+    "title": "Command palette",
+    "placeholder": "Search countries, metrics, insights, routes…",
+    "noResults": "Nothing matched — try a country name or metric",
+    "hintNav": "↑↓ navigate · Enter open",
+    "hintShortcut": "⌘K / Ctrl+K",
+    "groupCountries": "Countries",
+    "groupMetrics": "Map metrics",
+    "groupInsights": "Insight lenses",
+    "groupRoutes": "Go to",
+    "goExplore": "Globe explore",
+    "goCompare": "Compare Studio",
+    "openRankings": "Open rankings panel",
+    "openInsights": "Open insights panel",
+    "openWorkbench": "Country workbench ({iso})",
+    "current": "Active",
+    "hudSelected": "Selected"
+  },
   "nav": {
     "searchPlaceholder": "Search countries…",
     "langZh": "中文",
