@@ -1,6 +1,6 @@
 # GlobeConomy
 
-**https://globeconomy.world** — 以可交互三维地球为入口，查询并比较各国/地区的 GDP、CPI/通胀与生活成本（官方价格水平）数据。
+**https://globeconomy.world** — Deep MVP: 3D-globe economic geography workbench for GDP, inflation, labor, trade, and price-level comparison.
 
 **多语言（P0）：** `zh` + `en`（`/[locale]`）  
 **后期：** 会员 Free / Pro / Team（见计费规格）  
@@ -10,46 +10,51 @@
 
 | 文档 | 内容 |
 |------|------|
-| [`docs/REQUIREMENTS.md`](./docs/REQUIREMENTS.md) | **总需求 v2.1（深度工作台 + 调研挂接）** |
+| [`docs/REQUIREMENTS.md`](./docs/REQUIREMENTS.md) | **总需求 v2.1（深度工作台）** |
 | [`docs/UX-INTERACTION.md`](./docs/UX-INTERACTION.md) | Explore/Analyze 交互规格 |
 | [`docs/research/`](./docs/research/) | 竞品 / 数据树 / 调研索引 |
 | [`docs/I18N.md`](./docs/I18N.md) | 多语言架构 |
 | [`docs/MEMBERSHIP.md`](./docs/MEMBERSHIP.md) | 会员与收费 |
 | [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) | Cloudflare + GitHub |
 
-> 薄地球原型仅作技术验证。产品主目标是 **Deep MVP**：国家工作台、时间序列、ICP 价格结构、对比工作室、榜单与 Insights。竞品结论：深度 = **时间 · 分解 · 口径 · 带走 · 情景**。
+> 薄地球原型仅作技术验证。产品主目标是 **Deep MVP**：国家工作台、时间序列、ICP 价格结构、对比工作室、榜单与 Insights。深度轴：**时间 · 分解 · 口径 · 带走 · 情景**。
 
 ## 本地运行
 
 ```bash
 npm install
+npm run data:deep   # optional: refresh WDI deep pack
 npm run dev
 ```
 
-默认监听 `0.0.0.0:3456`。打开 `http://127.0.0.1:3456`（会按语言协商跳到 `/zh` 或 `/en`）。
+默认监听 `0.0.0.0:3456`。打开 `http://127.0.0.1:3456`（语言协商到 `/zh` 或 `/en`）。
 
-生产预览：
+## 路由
 
-```bash
-npm run build
-npm start
-```
+| 路径 | 说明 |
+|------|------|
+| `/[locale]` | Explore：地球色阶、年份播放、榜单、Insights、预览侧栏 |
+| `/[locale]/c/[iso]` | Analyze：国家工作台 6 tabs |
+| `/[locale]/compare?c=USA,CHN,JPN` | Compare Studio |
+
+URL 状态：`?metric=&year=&compare=`
+
+## Deep MVP 能力
+
+- Explore / Analyze 双模式；点选预览 → 打开工作台
+- ≥8 个可着色指标；年份滑杆 + 播放（尊重 `prefers-reduced-motion`）
+- 国家工作台：概览（分位）/ 时间序列 / 价格结构 / 劳动 / 外部 / 来源
+- 价格分类为 **illustrative proxy**（非官方 ICP World=100），UI 明确标注
+- Rankings Top/Bottom + ≥6 Insights 预设
+- 对比工作室（Free 默认 3 国）+ 分享深链
+- 数据：`data/deep.json`（WDI 2000–2025 序列，218 国）
+
+刷新深数据：`npm run data:deep`（无需 API key）。请勿将任何 API key 写入仓库。
 
 ## 生产部署（摘要）
 
-1. 将仓库放到 **GitHub**（Create repo / 新建远程后 push）  
-2. `npx vinext check` → `npx vinext init`（Cloudflare Workers）  
-3. 用 **Workers Builds** 连接该 GitHub 仓库，或 `npx @vinext/cloudflare deploy`  
+1. 将仓库放到 **GitHub**  
+2. `npx vinext check` → `npx vinext init`  
+3. Workers Builds 连接仓库，或 `npx @vinext/cloudflare deploy`  
 
 细节见 [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md)。
-
-## 当前能力（MVP 切片）
-
-- next-intl 双语路由与语言切换（`GlobeConomy` / `globeconomy.world` 品牌文案）
-- react-globe.gl 地球点选 + 搜索 + 国家详情面板
-- Choropleth（人均 GDP / 价格水平 / GDP 总量 / CPI）与图例切换
-- 最多 3 国对比（Free 额度，`lib/entitlements.ts` → `entitlements.compare`）
-- 国家指标优先读 `data/economy.json`（WDI 快照），缺失时回退 mock
-- 会员门控占位（城市 COL、导出等后期能力）
-
-刷新 WDI 快照：`npm run data:fetch`（无需 API key）。vinext 生产配置由部署流程负责。请勿将任何 API key 写入仓库。
