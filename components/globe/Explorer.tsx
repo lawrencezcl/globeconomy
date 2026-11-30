@@ -428,6 +428,7 @@ function ExplorerView() {
         onOpenRankings={() => setRankingsOpen(true)}
         onOpenInsights={() => setInsightsOpen(true)}
         onOpenLiveOps={() => openCommandCenter("ops")}
+        onOpenMarkets={() => openCommandCenter("markets")}
         onOpenEarthCamera={() => {
           setLiveLayers((prev) => ({ ...prev, cinema: true }));
           openCommandCenter("cinema");

@@ -15,6 +15,7 @@ import {
   Globe2,
   LayoutGrid,
   Lightbulb,
+  LineChart,
   Radio,
   TrendingUp,
   Waves,
@@ -43,6 +44,7 @@ export type CommandPaletteProps = {
   onOpenRankings: () => void;
   onOpenInsights: () => void;
   onOpenLiveOps?: () => void;
+  onOpenMarkets?: () => void;
   onOpenEarthCamera?: () => void;
   onToggleQuakesLayer?: () => void;
   quakesLayerOn?: boolean;
@@ -75,6 +77,7 @@ export function CommandPalette({
   onOpenRankings,
   onOpenInsights,
   onOpenLiveOps,
+  onOpenMarkets,
   onOpenEarthCamera,
   onToggleQuakesLayer,
   quakesLayerOn,
@@ -151,6 +154,20 @@ export function CommandPalette({
         icon: <Radio className="h-4 w-4 text-emerald-300" />,
         run: () => {
           onOpenLiveOps();
+          onOpenChange(false);
+        },
+      });
+    }
+    if (onOpenMarkets) {
+      routes.push({
+        id: "route-markets",
+        group: "route",
+        label: t("openMarkets"),
+        subtitle: t("groupLive"),
+        keywords: "markets equities fx bonds finance news events stocks",
+        icon: <LineChart className="h-4 w-4 text-amber-200" />,
+        run: () => {
+          onOpenMarkets();
           onOpenChange(false);
         },
       });
@@ -241,6 +258,7 @@ export function CommandPalette({
     onOpenInsights,
     onOpenChange,
     onOpenLiveOps,
+    onOpenMarkets,
     onOpenEarthCamera,
     onToggleQuakesLayer,
     quakesLayerOn,

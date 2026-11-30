@@ -2,15 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Clapperboard, Radio, Sparkles, X } from "lucide-react";
+import { Clapperboard, LineChart, Radio, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LiveOpsPanelContent } from "@/components/live/LiveOpsPanel";
 import { EarthCameraBay } from "@/components/live/EarthCameraBay";
 import { LivingPowerStrip } from "@/components/live/LivingPowerStrip";
 import { LivingBoardContent } from "@/components/live/LivingBoard";
+import { MarketsBoardContent } from "@/components/live/MarketsBoard";
 import { cn } from "@/lib/utils";
 
-export type CommandCenterTab = "ops" | "cinema" | "living";
+export type CommandCenterTab = "ops" | "markets" | "cinema" | "living";
 
 export type CommandCenterDockProps = {
   open: boolean;
@@ -23,6 +24,7 @@ export type CommandCenterDockProps = {
 
 const TABS: { id: CommandCenterTab; icon: typeof Radio }[] = [
   { id: "ops", icon: Radio },
+  { id: "markets", icon: LineChart },
   { id: "cinema", icon: Clapperboard },
   { id: "living", icon: Sparkles },
 ];
@@ -136,6 +138,12 @@ export function CommandCenterDock({
         >
           {tab === "ops" ? (
             <LiveOpsPanelContent embedded className="px-0.5" />
+          ) : null}
+          {tab === "markets" ? (
+            <MarketsBoardContent
+              enabled={open && tab === "markets"}
+              className="px-0.5"
+            />
           ) : null}
           {tab === "cinema" ? (
             <div className="flex flex-col gap-2">

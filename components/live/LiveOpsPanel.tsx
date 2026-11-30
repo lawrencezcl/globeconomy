@@ -15,7 +15,6 @@ import type {
   QuakesSnapshot,
   WeatherSnapshot,
 } from "@/lib/live-sources";
-import { HoloFrame } from "@/components/live/HoloFrame";
 import { cn } from "@/lib/utils";
 import { LiveSkeletonBlocks } from "@/components/live/LiveSkeletonBlocks";
 
