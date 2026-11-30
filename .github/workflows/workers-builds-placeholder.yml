@@ -1,0 +1,25 @@
+# Placeholder only — production deploys via Cloudflare Workers Builds (GitHub App),
+# not this workflow. See docs/DEPLOYMENT.md §3–§4.
+#
+# After the GitHub repo is the source of truth:
+# 1. Install "Cloudflare Workers and Pages" on the repo
+# 2. Dashboard → Workers & Pages → Import repository
+# 3. Build command: npm run build:vinext
+# 4. Attach custom domain globeconomy.world when the CF zone is Active
+#
+# Do not put API tokens or secrets in this file.
+
+name: workers-builds-placeholder
+
+on:
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Point to Workers Builds
+        run: |
+          echo "Deploy with Cloudflare Workers Builds + GitHub App."
+          echo "Docs: docs/DEPLOYMENT.md"
+          echo "Domain: globeconomy.world"
