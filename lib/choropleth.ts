@@ -98,9 +98,13 @@ export function colorForMetric(
   selectedIsoA3: string | null,
   compareIsos: string[] = [],
   year?: number,
+  pulseHighlightIso?: string | null,
 ): string {
   if (isoA3 === selectedIsoA3) {
     return "rgba(255, 255, 255, 0.65)";
+  }
+  if (pulseHighlightIso && isoA3 === pulseHighlightIso) {
+    return "rgba(125, 211, 252, 0.62)";
   }
   if (compareIsos.includes(isoA3)) {
     return "rgba(52, 211, 153, 0.55)";

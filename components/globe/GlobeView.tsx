@@ -23,6 +23,8 @@ type CountryFeature = Feature<Geometry, CountryFeatureProperties>;
 type GlobeViewProps = {
   locale: string;
   selectedIsoA3: string | null;
+  /** Latest simulated pulse country — brief map highlight (demo SSE). */
+  pulseHighlightIso?: string | null;
   compareIsos: string[];
   metric: ChoroplethMetric;
   year?: number;
@@ -38,6 +40,7 @@ type GlobeViewProps = {
 export function GlobeView({
   locale,
   selectedIsoA3,
+  pulseHighlightIso = null,
   compareIsos,
   metric,
   year,
@@ -57,9 +60,9 @@ export function GlobeView({
     () =>
       features.map((f) => ({
         ...f,
-        __paint: `${metric}:${year ?? ""}:${selectedIsoA3}:${compareIsos.join(",")}`,
+        __paint: `${metric}:${year ?? ""}:${selectedIsoA3}:${pulseHighlightIso}:${compareIsos.join(",")}`,
       })),
-    [features, metric, year, selectedIsoA3, compareIsos],
+    [features, metric, year, selectedIsoA3, pulseHighlightIso, compareIsos],
   );
 
   useEffect(() => {
@@ -97,7 +100,14 @@ export function GlobeView({
             const iso = resolveIsoA3(
               (d as CountryFeature).properties || {},
             );
-            return colorForMetric(iso, metric, selectedIsoA3, compareIsos, year);
+            return colorForMetric(
+              iso,
+              metric,
+              selectedIsoA3,
+              compareIsos,
+              year,
+              pulseHighlightIso,
+            );
           }}
           polygonSideColor={() => "rgba(15, 23, 42, 0.25)"}
           polygonStrokeColor={() => "rgba(226, 232, 240, 0.35)"}
@@ -106,6 +116,7 @@ export function GlobeView({
               (d as CountryFeature).properties || {},
             );
             if (iso === selectedIsoA3) return 0.014;
+            if (pulseHighlightIso && iso === pulseHighlightIso) return 0.012;
             if (compareIsos.includes(iso)) return 0.01;
             return 0.004;
           }}

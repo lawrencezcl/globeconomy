@@ -33,6 +33,12 @@ import {
   entitlements,
 } from "@/lib/entitlements";
 import { cn } from "@/lib/utils";
+import {
+  LivePulseProvider,
+  useLivePulse,
+} from "@/components/live/LivePulseContext";
+import { LiveTicker } from "@/components/live/LiveTicker";
+import { PulseToasts } from "@/components/live/PulseToasts";
 
 const GlobeView = dynamic(
   () =>
@@ -57,7 +63,16 @@ function parseMetric(raw: string | null): ChoroplethMetric {
 }
 
 export function Explorer() {
+  return (
+    <LivePulseProvider>
+      <ExplorerView />
+    </LivePulseProvider>
+  );
+}
+
+function ExplorerView() {
   const locale = useLocale();
+  const { latestPulseIso3 } = useLivePulse();
   const router = useRouter();
   const searchParams = useSearchParams();
   const tGlobe = useTranslations("globe");
@@ -215,12 +230,16 @@ export function Explorer() {
       <GlobeView
         locale={locale}
         selectedIsoA3={selectedIsoA3}
+        pulseHighlightIso={latestPulseIso3}
         compareIsos={compareIsos}
         metric={metric}
         year={year}
         onCountriesLoaded={onCountriesLoaded}
         onSelectCountry={({ isoA3, name }) => selectByIso(isoA3, name)}
       />
+
+      <LiveTicker />
+      <PulseToasts />
 
       <TopBar countries={countries} onSelectCountry={(iso) => selectByIso(iso)} />
 
@@ -301,7 +320,7 @@ export function Explorer() {
       />
 
       {compareIsos.length === 0 && (
-        <p className="pointer-events-none absolute bottom-4 left-1/2 z-20 hidden -translate-x-1/2 rounded-md border border-white/10 bg-black/45 px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md sm:block">
+        <p className="pointer-events-none absolute bottom-12 left-1/2 z-20 hidden -translate-x-1/2 rounded-md border border-white/10 bg-black/45 px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md sm:block">
           {tGlobe("hint")}
         </p>
       )}

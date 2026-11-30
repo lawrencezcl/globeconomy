@@ -1,4 +1,14 @@
 {
+  "live": {
+    "demoBadge": "演示脉冲",
+    "tickerLabel": "模拟 live 经济脉冲滚动条",
+    "releaseToast": "模拟数据发布",
+    "simulatedNote": "基于 WDI 快照的演示实时流，非真实市场行情。",
+    "tickShort": "跳动",
+    "releaseShort": "发布",
+    "insightShort": "洞察",
+    "reconnecting": "正在重连…"
+  },
   "meta": {
     "title": "GlobeConomy — globeconomy.world",
     "description": "在 globeconomy.world 以三维地球探索各国 GDP、通胀与价格水平"

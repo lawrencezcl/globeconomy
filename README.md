@@ -29,6 +29,8 @@ npm run dev
 
 默认监听 `0.0.0.0:3456`。打开 `http://127.0.0.1:3456`（语言协商到 `/zh` 或 `/en`）。
 
+**Live pulse (demo):** Explore 页底部的 ticker 与 toast 通过 Server-Sent Events（`GET /api/pulse`）推送 **模拟实时** 微跳动与“发布”事件，锚定在静态 `data/deep.json`（WDI 快照）最新序列值上的随机游走；**不是** Bloomberg/行情级 live feed。验证 SSE：`curl -N http://127.0.0.1:3456/api/pulse`。
+
 ## 路由
 
 | 路径 | 说明 |
