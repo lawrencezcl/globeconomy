@@ -317,7 +317,29 @@
       "tradePctGdp": "Trade"
     }
   },
+  "financeNews": {
+    "tabNews": "News",
+    "loading": "Pulling business RSS & building schedule guide…",
+    "loadError": "Finance news panel unavailable—retry soon.",
+    "honestyRss": "Headlines from public RSS (BBC Business, CNBC, FT, Reuters when reachable)—not a trading terminal.",
+    "honestyCalendar": "Macro dates are a recurring schedule guide (weekday estimates) with official links—not scraped from Investing.com or live economic calendars.",
+    "eventsTitle": "Events & macro guide",
+    "eventsEmpty": "No upcoming guide items in window.",
+    "headlinesTitle": "Regional business headlines",
+    "scheduleGuide": "guide",
+    "marketMoving": "market-moving",
+    "officialLink": "Official",
+    "regionEmpty": "No headlines in this bucket.",
+    "sourcesOk": "Active: {list}",
+    "sourcesSkip": "Skipped (unreachable): {list}",
+    "region_us": "US",
+    "region_eu": "EU",
+    "region_asia": "Asia",
+    "region_china": "China",
+    "region_global": "Global"
+  },
   "liveOps": {
+    "tabFeeds": "Feeds",
     "toggle": "Live Ops",
     "title": "Live Ops",
     "close": "Close Live Ops",

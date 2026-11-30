@@ -9,6 +9,7 @@ import { EarthCameraBay } from "@/components/live/EarthCameraBay";
 import { LivingPowerStrip } from "@/components/live/LivingPowerStrip";
 import { LivingBoardContent } from "@/components/live/LivingBoard";
 import { RegionalMarketsBoard } from "@/components/live/RegionalMarketsBoard";
+import { FinanceNewsRail } from "@/components/live/FinanceNewsRail";
 import { cn } from "@/lib/utils";
 
 export type CommandCenterTab = "ops" | "markets" | "cinema" | "living";
@@ -140,13 +141,16 @@ export function CommandCenterDock({
             <LiveOpsPanelContent embedded className="px-0.5" />
           ) : null}
           {tab === "markets" ? (
-            <RegionalMarketsBoard
-              open={open && tab === "markets"}
-              onOpenChange={(next) => {
-                if (!next) onOpenChange(false);
-              }}
-              embedded
-            />
+            <div className="flex flex-col gap-3 px-0.5">
+              <RegionalMarketsBoard
+                open={open && tab === "markets"}
+                onOpenChange={(next) => {
+                  if (!next) onOpenChange(false);
+                }}
+                embedded
+              />
+              <FinanceNewsRail layout="vertical" />
+            </div>
           ) : null}
           {tab === "cinema" ? (
             <div className="flex flex-col gap-2">
