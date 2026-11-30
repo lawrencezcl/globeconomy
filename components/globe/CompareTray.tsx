@@ -49,7 +49,7 @@ export function CompareTray({
   if (compareIsos.length === 0) return null;
 
   return (
-    <aside className="pointer-events-auto absolute bottom-4 right-3 z-20 w-[min(100%-1.5rem,22rem)] rounded-md border border-white/10 bg-black/55 p-3 backdrop-blur-md sm:right-4">
+    <aside className="pointer-events-auto absolute bottom-4 right-3 z-[60] w-[min(100%-1.5rem,22rem)] rounded-md border border-white/10 bg-black/55 p-3 backdrop-blur-md sm:right-4">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div>
           <p className="text-sm font-semibold text-zinc-50">{t("title")}</p>

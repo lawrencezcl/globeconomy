@@ -19,7 +19,7 @@ export function MetricSwitcher({ metric, onChange }: MetricSwitcherProps) {
   const legend = legendStops(metric);
 
   return (
-    <div className="pointer-events-auto absolute bottom-4 left-3 z-20 w-[min(100%-1.5rem,18rem)] rounded-md border border-white/10 bg-black/50 p-3 backdrop-blur-md sm:left-4">
+    <div className="pointer-events-auto absolute bottom-4 left-3 z-[60] w-[min(100%-1.5rem,18rem)] rounded-md border border-white/10 bg-black/50 p-3 backdrop-blur-md sm:left-4">
       <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
         {t("label")}
       </p>
