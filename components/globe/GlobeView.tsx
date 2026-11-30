@@ -23,6 +23,7 @@ import {
   heartbeatEmissiveBoost,
   pulseFactor,
 } from "@/lib/surprise-heartbeat";
+import type { GlobeLivePoint, GlobeLiveRing } from "@/lib/cinema/types";
 
 type CountryFeature = Feature<Geometry, CountryFeatureProperties>;
 
@@ -36,6 +37,9 @@ type GlobeViewProps = {
   year?: number;
   heartbeatEnabled?: boolean;
   constellationEnabled?: boolean;
+  livePoints?: GlobeLivePoint[];
+  liveRings?: GlobeLiveRing[];
+  cinemaGlow?: boolean;
   onCountriesLoaded: (countries: CountrySummary[]) => void;
   onSelectCountry: (payload: {
     isoA3: string;
@@ -54,6 +58,9 @@ export function GlobeView({
   year,
   heartbeatEnabled = false,
   constellationEnabled = false,
+  livePoints = [],
+  liveRings = [],
+  cinemaGlow = false,
   onCountriesLoaded,
   onSelectCountry,
 }: GlobeViewProps) {
@@ -168,8 +175,29 @@ export function GlobeView({
           backgroundColor="rgba(3,7,18,0)"
           globeImageUrl="/globe/earth-dark.jpg"
           bumpImageUrl="/globe/earth-topology.png"
-          atmosphereColor={constellationEnabled ? "#a5b4fc" : "#7dd3fc"}
-          atmosphereAltitude={constellationEnabled ? 0.22 : 0.18}
+          atmosphereColor={
+            constellationEnabled
+              ? "#a5b4fc"
+              : cinemaGlow
+                ? "#5eead4"
+                : "#7dd3fc"
+          }
+          atmosphereAltitude={
+            constellationEnabled ? 0.22 : cinemaGlow ? 0.26 : 0.18
+          }
+          pointsData={livePoints}
+          pointLat="lat"
+          pointLng="lng"
+          pointColor="color"
+          pointAltitude={0.02}
+          pointRadius="radius"
+          ringsData={liveRings}
+          ringLat="lat"
+          ringLng="lng"
+          ringColor="color"
+          ringMaxRadius="maxRadius"
+          ringPropagationSpeed={2.2}
+          ringRepeatPeriod={1400}
           polygonsData={polygonsData}
           polygonCapColor={(d) => {
             const iso = resolveIsoA3(

@@ -230,3 +230,52 @@ body::after {
     transform: translateY(0) scale(0.99);
   }
 }
+
+/* Cinema mode — aurora boost, layer glow, optional scanlines (off by default in UI) */
+.explorer-cinema-mode .cinema-layer-toggle[aria-pressed="true"] {
+  box-shadow:
+    0 0 16px rgba(56, 189, 248, 0.35),
+    inset 0 0 8px rgba(14, 165, 233, 0.15);
+}
+
+.cinema-panel-glow {
+  box-shadow:
+    0 0 28px rgba(14, 165, 233, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.cinema-aurora-boost {
+  background:
+    radial-gradient(ellipse 90% 60% at 15% 0%, rgba(45, 212, 191, 0.16), transparent 55%),
+    radial-gradient(ellipse 75% 50% at 90% 15%, rgba(56, 189, 248, 0.14), transparent 52%),
+    radial-gradient(ellipse 70% 45% at 50% 100%, rgba(15, 23, 42, 0.4), transparent 50%);
+  animation: cinema-aurora 22s ease-in-out infinite alternate;
+}
+
+@keyframes cinema-aurora {
+  from {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0.95;
+    transform: scale(1.02);
+  }
+}
+
+.cinema-scanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 0, 0, 0.35) 2px,
+    rgba(0, 0, 0, 0.35) 3px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinema-aurora-boost {
+    animation: none;
+    opacity: 0.75;
+  }
+}
