@@ -7,6 +7,8 @@ import {
   type RegionBundle,
 } from "@/lib/markets/regions";
 import { fetchYahooQuotes, type QuoteSnapshot } from "@/lib/markets/yahoo";
+import { fetchEcbUsdPerEur } from "@/lib/open-apis/ecb-exr";
+import { fetchFearGreed } from "@/lib/open-apis/fear-greed";
 
 export type MarketsPayload = {
   region: MarketRegion;
@@ -21,6 +23,10 @@ export type MarketsPayload = {
   sources: string[];
   anyMock: boolean;
   anyStale: boolean;
+  extras?: {
+    fearGreed: { value: number; classification: string } | null;
+    ecbEurUsd: { usdPerEur: number; asOf: string | null } | null;
+  };
 };
 
 const DISCLAIMER_EN =
@@ -50,10 +56,12 @@ async function buildPayload(bundle: RegionBundle): Promise<MarketsPayload> {
   }));
 
   const fxCurrencies = bundle.fx.map((i) => i.symbol);
-  const [equities, bonds, fxMeta] = await Promise.all([
+  const [equities, bonds, fxMeta, fear, ecb] = await Promise.all([
     fetchYahooQuotes(equityItems),
     fetchYahooQuotes(bondItems),
     fetchFrankfurterRates(fxCurrencies),
+    fetchFearGreed(),
+    fetchEcbUsdPerEur(),
   ]);
 
   const fx = fxToQuotes(
@@ -72,6 +80,13 @@ async function buildPayload(bundle: RegionBundle): Promise<MarketsPayload> {
     timestamps.sort().reverse()[0] ?? new Date().toISOString();
 
   const all = [...equities, ...bonds, ...fx];
+  const sources = [
+    "Yahoo Finance (unofficial)",
+    fxMeta.provider || "Frankfurter.app",
+  ];
+  if (ecb) sources.push("ECB SDW EXR");
+  if (fear) sources.push("alternative.me Fear & Greed");
+
   return {
     region: bundle.id,
     labelEn: bundle.labelEn,
@@ -82,12 +97,17 @@ async function buildPayload(bundle: RegionBundle): Promise<MarketsPayload> {
     asOf,
     disclaimerEn: DISCLAIMER_EN,
     disclaimerZh: DISCLAIMER_ZH,
-    sources: [
-      "Yahoo Finance (unofficial)",
-      fxMeta.provider || "Frankfurter.app",
-    ],
+    sources,
     anyMock: all.some((q) => q.mock),
     anyStale: all.some((q) => q.stale),
+    extras: {
+      fearGreed: fear
+        ? { value: fear.value, classification: fear.classification }
+        : null,
+      ecbEurUsd: ecb
+        ? { usdPerEur: ecb.usdPerEur, asOf: ecb.asOf }
+        : null,
+    },
   };
 }
 

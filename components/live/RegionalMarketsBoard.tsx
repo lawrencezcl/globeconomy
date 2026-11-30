@@ -337,6 +337,17 @@ export function RegionalMarketsBoard({
           {data.anyMock || data.anyStale ? (
             <span className="ml-2 text-amber-300/90">({t("stale")})</span>
           ) : null}
+          {data.extras?.fearGreed || data.extras?.ecbEurUsd ? (
+            <p className="mt-1 text-zinc-400">
+              {data.extras.fearGreed
+                ? `Fear&Greed ${data.extras.fearGreed.value} (${data.extras.fearGreed.classification})`
+                : null}
+              {data.extras.fearGreed && data.extras.ecbEurUsd ? " · " : null}
+              {data.extras.ecbEurUsd
+                ? `ECB EUR/USD ${data.extras.ecbEurUsd.usdPerEur.toFixed(4)}`
+                : null}
+            </p>
+          ) : null}
           <p className="mt-1 text-zinc-500">{t("sessionNote")}</p>
           <p className="mt-1 text-amber-200/75">{t("bondsNote")}</p>
           <p className="mt-1 text-amber-200/75">{t("fxNote")}</p>

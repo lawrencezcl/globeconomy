@@ -7,6 +7,24 @@ import { cn } from "@/lib/utils";
 
 type LivingApi = {
   weather: { tempC: number | null; weatherCode: number | null; honesty: string };
+  air: { pm25: number | null; europeanAqi: number | null; honesty: string };
+  sun: {
+    sunrise: string | null;
+    sunset: string | null;
+    dayLengthSec: number | null;
+    honesty: string;
+  };
+  growth: {
+    year: number | null;
+    value: number | null;
+    isForecast: boolean;
+    honesty: string;
+  };
+  carbon: {
+    actual: number | null;
+    index: string | null;
+    honesty: string;
+  } | null;
   fx: { currency: string; usdPerUnit: number | null; honesty: string } | null;
   quakes: { count: number; honesty: string };
   news: { matches: number; headlines: string[]; honesty: string };
@@ -24,6 +42,23 @@ function weatherWmoLabel(
   if (code <= 67) return t("wmoRain");
   if (code <= 77) return t("wmoSnow");
   return t("wmoFog");
+}
+
+function formatDayLength(sec: number | null): string {
+  if (sec == null || !Number.isFinite(sec) || sec <= 0) return "—";
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return `${h}h ${m}m`;
+}
+
+function formatUtcClock(iso: string | null): string {
+  if (!iso) return "—";
+  try {
+    const d = new Date(iso);
+    return d.toISOString().slice(11, 16) + "Z";
+  } catch {
+    return "—";
+  }
 }
 
 export function RealtimeDimensions({ iso }: { iso: string }) {
@@ -74,6 +109,42 @@ export function RealtimeDimensions({ iso }: { iso: string }) {
       honesty: data.weather.honesty,
       delay: "0ms",
     });
+    chips.push({
+      key: "air",
+      title: t("chipAir"),
+      value:
+        data.air.pm25 != null ? `${data.air.pm25.toFixed(1)} µg/m³` : "—",
+      sub:
+        data.air.europeanAqi != null
+          ? t("airAqi", { value: String(Math.round(data.air.europeanAqi)) })
+          : undefined,
+      honesty: data.air.honesty,
+      delay: "40ms",
+    });
+    chips.push({
+      key: "sun",
+      title: t("chipSun"),
+      value: formatDayLength(data.sun.dayLengthSec),
+      sub: `${formatUtcClock(data.sun.sunrise)} → ${formatUtcClock(data.sun.sunset)}`,
+      honesty: data.sun.honesty,
+      delay: "80ms",
+    });
+    chips.push({
+      key: "growth",
+      title: t("chipGrowth"),
+      value:
+        data.growth.value != null
+          ? `${data.growth.value >= 0 ? "+" : ""}${data.growth.value.toFixed(1)}%`
+          : "—",
+      sub:
+        data.growth.year != null
+          ? data.growth.isForecast
+            ? t("growthForecast", { year: String(data.growth.year) })
+            : t("growthYear", { year: String(data.growth.year) })
+          : undefined,
+      honesty: data.growth.honesty,
+      delay: "100ms",
+    });
     if (data.fx) {
       chips.push({
         key: "fx",
@@ -83,7 +154,7 @@ export function RealtimeDimensions({ iso }: { iso: string }) {
             ? `1 ${data.fx.currency} = $${data.fx.usdPerUnit.toFixed(4)}`
             : "—",
         honesty: data.fx.honesty,
-        delay: "60ms",
+        delay: "120ms",
       });
     } else {
       chips.push({
@@ -91,7 +162,20 @@ export function RealtimeDimensions({ iso }: { iso: string }) {
         title: t("chipFx", { currency: "—" }),
         value: t("fxUnavailable"),
         honesty: t("fxUnavailableHonesty"),
-        delay: "60ms",
+        delay: "120ms",
+      });
+    }
+    if (data.carbon) {
+      chips.push({
+        key: "carbon",
+        title: t("chipCarbon"),
+        value:
+          data.carbon.actual != null
+            ? `${Math.round(data.carbon.actual)} gCO₂/kWh`
+            : "—",
+        sub: data.carbon.index ?? undefined,
+        honesty: data.carbon.honesty,
+        delay: "140ms",
       });
     }
     chips.push({
@@ -100,7 +184,7 @@ export function RealtimeDimensions({ iso }: { iso: string }) {
       value: String(data.quakes.count),
       sub: t("quakesSub"),
       honesty: data.quakes.honesty,
-      delay: "120ms",
+      delay: "160ms",
     });
     chips.push({
       key: "news",
@@ -108,7 +192,7 @@ export function RealtimeDimensions({ iso }: { iso: string }) {
       value: String(data.news.matches),
       sub: data.news.headlines[0]?.slice(0, 56) ?? t("newsNone"),
       honesty: data.news.honesty,
-      delay: "180ms",
+      delay: "200ms",
     });
   }
 

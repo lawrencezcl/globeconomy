@@ -7,7 +7,9 @@ export type LiveChannel =
   | "news"
   | "iss"
   | "crypto"
-  | "commodities";
+  | "commodities"
+  | "spaceWeather"
+  | "sentiment";
 
 export type LiveSourceMeta = {
   id: LiveChannel;
@@ -20,10 +22,10 @@ export type LiveSourceMeta = {
 export const LIVE_SOURCE_META: LiveSourceMeta[] = [
   {
     id: "fx",
-    labelEn: "USD reference FX (Frankfurter + Fawaz CDN failover)",
-    labelZh: "美元参考汇率（Frankfurter，Fawaz CDN 备援）",
+    labelEn: "USD reference FX (Frankfurter → Fawaz → open.er-api)",
+    labelZh: "美元参考汇率（Frankfurter → Fawaz → open.er-api）",
     live: true,
-    attribution: "Frankfurter / fawazahmed0/exchange-api",
+    attribution: "Frankfurter / fawazahmed0 / open.er-api.com",
   },
   {
     id: "quakes",
@@ -48,17 +50,17 @@ export const LIVE_SOURCE_META: LiveSourceMeta[] = [
   },
   {
     id: "iss",
-    labelEn: "ISS position (Open Notify)",
-    labelZh: "国际空间站位置（Open Notify）",
+    labelEn: "ISS position (wheretheiss.at + Open Notify)",
+    labelZh: "国际空间站位置（wheretheiss.at，Open Notify 备援）",
     live: true,
-    attribution: "Open Notify",
+    attribution: "wheretheiss.at / Open Notify",
   },
   {
     id: "crypto",
-    labelEn: "Crypto spots (CoinGecko + Coinbase fallback)",
-    labelZh: "加密现货（CoinGecko，Coinbase 备援）",
+    labelEn: "Crypto spots + Fear&Greed + BTC fees",
+    labelZh: "加密现货 + 恐惧贪婪 + BTC 费率",
     live: true,
-    attribution: "CoinGecko / Coinbase",
+    attribution: "CoinGecko / alternative.me / mempool.space",
   },
   {
     id: "airQuality",
@@ -81,6 +83,20 @@ export const LIVE_SOURCE_META: LiveSourceMeta[] = [
     live: true,
     attribution: "Frankfurter.app",
   },
+  {
+    id: "spaceWeather",
+    labelEn: "Planetary K-index (NOAA SWPC)",
+    labelZh: "行星 K 指数（NOAA SWPC）",
+    live: true,
+    attribution: "NOAA SWPC",
+  },
+  {
+    id: "sentiment",
+    labelEn: "Crypto Fear & Greed + BTC fees + ECB EUR",
+    labelZh: "加密恐惧贪婪 + BTC 费率 + ECB 欧元",
+    live: true,
+    attribution: "alternative.me / mempool.space / ECB SDW",
+  },
 ];
 
 export const CACHE_TTL_MS: Record<LiveChannel, number> = {
@@ -93,6 +109,8 @@ export const CACHE_TTL_MS: Record<LiveChannel, number> = {
   iss: 10_000,
   crypto: 30_000,
   commodities: 300_000,
+  spaceWeather: 120_000,
+  sentiment: 60_000,
 };
 
 export type FxSnapshot = {
@@ -164,6 +182,45 @@ export type CryptoPulseSnapshot = {
   disclaimer: string;
   provider?: string;
   stale?: boolean;
+  fearGreed?: {
+    value: number;
+    classification: string;
+    source: string;
+  } | null;
+  mempool?: {
+    fastestFee: number;
+    hourFee: number;
+    source: string;
+  } | null;
+};
+
+export type SpaceWeatherLiveSnapshot = {
+  timeTag: string;
+  kp: number;
+  estimatedKp: number | null;
+  kpLabel: string | null;
+  source: string;
+  stale?: boolean;
+};
+
+export type SentimentSnapshot = {
+  fearGreed: {
+    value: number;
+    classification: string;
+    source: string;
+  } | null;
+  mempool: {
+    fastestFee: number;
+    hourFee: number;
+    source: string;
+  } | null;
+  ecbEur: {
+    usdPerEur: number;
+    eurPerUsd: number;
+    asOf: string | null;
+    source: string;
+  } | null;
+  stale?: boolean;
 };
 
 export type CapitalAirQuality = {
@@ -203,6 +260,8 @@ export type LiveBundle = {
   iss: IssSnapshot | null;
   crypto: CryptoPulseSnapshot | null;
   commodities: CommoditiesProxySnapshot | null;
+  spaceWeather: SpaceWeatherLiveSnapshot | null;
+  sentiment: SentimentSnapshot | null;
   fetchedAt: string;
   sources: LiveSourceMeta[];
 };
@@ -218,6 +277,8 @@ export type LiveStreamEvent = {
     | IssSnapshot
     | CryptoPulseSnapshot
     | CommoditiesProxySnapshot
+    | SpaceWeatherLiveSnapshot
+    | SentimentSnapshot
     | null;
   ts: number;
 };
@@ -572,8 +633,32 @@ async function fetchCoinbaseSpot(pair: string): Promise<CryptoSpot> {
 
 export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
   return withCache("crypto", CACHE_TTL_MS.crypto, async () => {
-    const { fetchCoinGeckoMarkets } = await import("@/lib/open-apis/coingecko");
-    const gecko = await fetchCoinGeckoMarkets();
+    const [{ fetchCoinGeckoMarkets }, { fetchFearGreed }, { fetchMempoolFees }] =
+      await Promise.all([
+        import("@/lib/open-apis/coingecko"),
+        import("@/lib/open-apis/fear-greed"),
+        import("@/lib/open-apis/mempool"),
+      ]);
+    const [gecko, fear, fees] = await Promise.all([
+      fetchCoinGeckoMarkets(),
+      fetchFearGreed(),
+      fetchMempoolFees(),
+    ]);
+    const fearGreed = fear
+      ? {
+          value: fear.value,
+          classification: fear.classification,
+          source: fear.source,
+        }
+      : null;
+    const mempool = fees
+      ? {
+          fastestFee: fees.fastestFee,
+          hourFee: fees.hourFee,
+          source: fees.source,
+        }
+      : null;
+
     if (gecko?.some((s) => s.amount != null)) {
       return {
         spots: gecko.map((s) => ({
@@ -586,6 +671,8 @@ export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
         disclaimer: CRYPTO_DISCLAIMER,
         provider: "CoinGecko",
         stale: gecko.every((s) => s.amount == null) || undefined,
+        fearGreed,
+        mempool,
       };
     }
     const spots = await Promise.all([
@@ -598,6 +685,67 @@ export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
       disclaimer: CRYPTO_DISCLAIMER,
       provider: "Coinbase",
       stale: stale || undefined,
+      fearGreed,
+      mempool,
+    };
+  });
+}
+
+export async function fetchSpaceWeather(): Promise<SpaceWeatherLiveSnapshot | null> {
+  return withCache("spaceWeather", CACHE_TTL_MS.spaceWeather, async () => {
+    const { fetchPlanetaryKp } = await import("@/lib/open-apis/noaa-swpc");
+    const kp = await fetchPlanetaryKp();
+    if (!kp) {
+      return {
+        timeTag: "",
+        kp: 0,
+        estimatedKp: null,
+        kpLabel: null,
+        source: "NOAA SWPC",
+        stale: true,
+      };
+    }
+    return { ...kp };
+  });
+}
+
+export async function fetchSentiment(): Promise<SentimentSnapshot | null> {
+  return withCache("sentiment", CACHE_TTL_MS.sentiment, async () => {
+    const [{ fetchFearGreed }, { fetchMempoolFees }, { fetchEcbUsdPerEur }] =
+      await Promise.all([
+        import("@/lib/open-apis/fear-greed"),
+        import("@/lib/open-apis/mempool"),
+        import("@/lib/open-apis/ecb-exr"),
+      ]);
+    const [fear, fees, ecb] = await Promise.all([
+      fetchFearGreed(),
+      fetchMempoolFees(),
+      fetchEcbUsdPerEur(),
+    ]);
+    return {
+      fearGreed: fear
+        ? {
+            value: fear.value,
+            classification: fear.classification,
+            source: fear.source,
+          }
+        : null,
+      mempool: fees
+        ? {
+            fastestFee: fees.fastestFee,
+            hourFee: fees.hourFee,
+            source: fees.source,
+          }
+        : null,
+      ecbEur: ecb
+        ? {
+            usdPerEur: ecb.usdPerEur,
+            eurPerUsd: ecb.eurPerUsd,
+            asOf: ecb.asOf,
+            source: ecb.source,
+          }
+        : null,
+      stale: !fear && !fees && !ecb,
     };
   });
 }
@@ -739,6 +887,31 @@ export async function fetchCommoditiesProxy(): Promise<CommoditiesProxySnapshot 
 
 export async function fetchIss(): Promise<IssSnapshot | null> {
   return withCache("iss", CACHE_TTL_MS.iss, async () => {
+    // Primary: wheretheiss.at (richer, HTTPS-stable). Fallback: Open Notify.
+    const wiss = await safeFetch(
+      "https://api.wheretheiss.at/v1/satellites/25544",
+    );
+    if (wiss) {
+      try {
+        const body = (await wiss.json()) as {
+          latitude?: number;
+          longitude?: number;
+          timestamp?: number;
+        };
+        if (
+          typeof body.latitude === "number" &&
+          typeof body.longitude === "number"
+        ) {
+          return {
+            lat: body.latitude,
+            lng: body.longitude,
+            timestamp: body.timestamp ?? Math.floor(Date.now() / 1000),
+          };
+        }
+      } catch {
+        /* fall through */
+      }
+    }
     const urls = [
       "https://api.open-notify.org/iss-now.json",
       "http://api.open-notify.org/iss-now.json",
@@ -777,6 +950,8 @@ export async function fetchLiveBundle(): Promise<LiveBundle> {
     iss,
     crypto,
     commodities,
+    spaceWeather,
+    sentiment,
   ] = await Promise.all([
     fetchFx(),
     fetchQuakes(),
@@ -787,6 +962,8 @@ export async function fetchLiveBundle(): Promise<LiveBundle> {
     fetchIss(),
     fetchCrypto(),
     fetchCommoditiesProxy(),
+    fetchSpaceWeather(),
+    fetchSentiment(),
   ]);
   return {
     fx,
@@ -798,6 +975,8 @@ export async function fetchLiveBundle(): Promise<LiveBundle> {
     iss,
     crypto,
     commodities,
+    spaceWeather,
+    sentiment,
     fetchedAt: new Date().toISOString(),
     sources: LIVE_SOURCE_META,
   };
@@ -825,6 +1004,10 @@ export async function fetchLiveChannel(
       return fetchCrypto();
     case "commodities":
       return fetchCommoditiesProxy();
+    case "spaceWeather":
+      return fetchSpaceWeather();
+    case "sentiment":
+      return fetchSentiment();
     default:
       return null;
   }
@@ -833,9 +1016,11 @@ export async function fetchLiveChannel(
 export const LIVE_STREAM_CHANNELS: LiveChannel[] = [
   "iss",
   "crypto",
+  "sentiment",
   "fx",
   "weather",
   "airQuality",
+  "spaceWeather",
   "news",
   "quakes",
   "quakesDay",

@@ -13,6 +13,8 @@ import type {
   IssSnapshot,
   NewsSnapshot,
   QuakesSnapshot,
+  SentimentSnapshot,
+  SpaceWeatherLiveSnapshot,
   WeatherSnapshot,
 } from "@/lib/live-sources";
 import { cn } from "@/lib/utils";
@@ -121,6 +123,22 @@ export function LiveOpsPanelContent({
     return stream ?? bundle?.commodities ?? null;
   }, [byChannel.commodities, bundle?.commodities]);
 
+  const spaceWeather = useMemo(() => {
+    const stream = byChannel.spaceWeather?.payload as
+      | SpaceWeatherLiveSnapshot
+      | null
+      | undefined;
+    return stream ?? bundle?.spaceWeather ?? null;
+  }, [byChannel.spaceWeather, bundle?.spaceWeather]);
+
+  const sentiment = useMemo(() => {
+    const stream = byChannel.sentiment?.payload as
+      | SentimentSnapshot
+      | null
+      | undefined;
+    return stream ?? bundle?.sentiment ?? null;
+  }, [byChannel.sentiment, bundle?.sentiment]);
+
   const loadingOnly = loading && !bundle;
 
   return (
@@ -209,11 +227,74 @@ export function LiveOpsPanelContent({
                 </li>
               ))}
             </ul>
+            {(crypto?.fearGreed || crypto?.mempool) && (
+              <ul className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {crypto.fearGreed ? (
+                  <li className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5">
+                    <span className="text-zinc-400">{t("fearGreed")}</span>
+                    <span className="ml-2 font-medium text-white">
+                      {crypto.fearGreed.value}
+                    </span>
+                    <span className="ml-1.5 text-zinc-500">
+                      {crypto.fearGreed.classification}
+                    </span>
+                  </li>
+                ) : null}
+                {crypto.mempool ? (
+                  <li className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5 tabular-nums">
+                    <span className="text-zinc-400">{t("btcFees")}</span>
+                    <span className="ml-2 font-medium text-white">
+                      {crypto.mempool.fastestFee} sat/vB
+                    </span>
+                    <span className="ml-1.5 text-zinc-500">
+                      ~{crypto.mempool.hourFee}/h
+                    </span>
+                  </li>
+                ) : null}
+              </ul>
+            )}
             <p className="mt-1 text-[10px] text-amber-200/75">
               {crypto?.provider
                 ? `${crypto.provider} · ${t("cryptoNote")}`
                 : t("cryptoNote")}
             </p>
+          </section>
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("sentiment")}
+            </h3>
+            <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {sentiment?.ecbEur ? (
+                <li className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5 tabular-nums">
+                  <span className="text-zinc-400">ECB EUR/USD</span>
+                  <span className="ml-2 font-medium text-white">
+                    {sentiment.ecbEur.usdPerEur.toFixed(4)}
+                  </span>
+                  {sentiment.ecbEur.asOf ? (
+                    <span className="ml-1.5 text-zinc-500">
+                      {sentiment.ecbEur.asOf}
+                    </span>
+                  ) : null}
+                </li>
+              ) : null}
+              {spaceWeather && !spaceWeather.stale ? (
+                <li className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5 tabular-nums">
+                  <span className="text-zinc-400">{t("spaceWeather")}</span>
+                  <span className="ml-2 font-medium text-white">
+                    Kp {spaceWeather.kp}
+                  </span>
+                  {spaceWeather.kpLabel ? (
+                    <span className="ml-1.5 text-zinc-500">
+                      {spaceWeather.kpLabel}
+                    </span>
+                  ) : null}
+                </li>
+              ) : null}
+            </ul>
+            {!sentiment?.ecbEur && (!spaceWeather || spaceWeather.stale) ? (
+              <p className="text-zinc-500">{t("empty")}</p>
+            ) : null}
+            <p className="mt-1 text-[10px] text-zinc-500">{t("sentimentNote")}</p>
           </section>
           <section>
             <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">

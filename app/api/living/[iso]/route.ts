@@ -7,8 +7,11 @@ import {
 } from "@/lib/living-radar";
 import { fetchFrankfurterRates } from "@/lib/markets/fx";
 import { fetchNews, fetchQuakes } from "@/lib/live-sources";
+import { fetchUkCarbonIntensity } from "@/lib/open-apis/carbon-intensity";
 import { getCountryMeta } from "@/lib/open-apis/country-meta";
+import { fetchImfWeoForIso3 } from "@/lib/open-apis/imf-datamapper";
 import { fetchHolidaysForIso3 } from "@/lib/open-apis/nager-holidays";
+import { fetchSunriseSunset } from "@/lib/open-apis/sunrise-sunset";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +37,28 @@ type LivingPayload = {
     weatherCode: number | null;
     honesty: string;
   };
+  air: {
+    pm25: number | null;
+    europeanAqi: number | null;
+    honesty: string;
+  };
+  sun: {
+    sunrise: string | null;
+    sunset: string | null;
+    dayLengthSec: number | null;
+    honesty: string;
+  };
+  growth: {
+    year: number | null;
+    value: number | null;
+    isForecast: boolean;
+    honesty: string;
+  };
+  carbon: {
+    actual: number | null;
+    index: string | null;
+    honesty: string;
+  } | null;
   fx: {
     currency: string;
     usdPerUnit: number | null;
@@ -90,6 +115,25 @@ async function fetchWeather(lat: number, lon: number) {
   }
 }
 
+async function fetchCapitalAir(lat: number, lon: number) {
+  const url =
+    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}` +
+    `&longitude=${lon}&current=pm2_5,european_aqi&timezone=auto`;
+  try {
+    const res = await fetchWithTimeout(url, { timeoutMs: 8_000 });
+    if (!res.ok) return { pm25: null, europeanAqi: null };
+    const json = (await res.json()) as {
+      current?: { pm2_5?: number; european_aqi?: number };
+    };
+    return {
+      pm25: json.current?.pm2_5 ?? null,
+      europeanAqi: json.current?.european_aqi ?? null,
+    };
+  } catch {
+    return { pm25: null, europeanAqi: null };
+  }
+}
+
 export async function GET(
   _request: Request,
   ctx: { params: Promise<{ iso: string }> },
@@ -100,16 +144,29 @@ export async function GET(
   const coords = getCapitalCoords(iso);
   const countryName = deep?.name ?? null;
 
-  // Reuse shared live caches (news/quakes) instead of downloading full BBC/USGS per request.
-  const [weatherRaw, quakeSnap, newsSnap, meta, holidays, currency] =
-    await Promise.all([
-      fetchWeather(coords.lat, coords.lon),
-      fetchQuakes(),
-      fetchNews(),
-      getCountryMeta(iso),
-      fetchHolidaysForIso3(iso, 45),
-      Promise.resolve(currencyForIso3(iso)),
-    ]);
+  const [
+    weatherRaw,
+    airRaw,
+    sunRaw,
+    quakeSnap,
+    newsSnap,
+    meta,
+    holidays,
+    currency,
+    imf,
+    carbon,
+  ] = await Promise.all([
+    fetchWeather(coords.lat, coords.lon),
+    fetchCapitalAir(coords.lat, coords.lon),
+    fetchSunriseSunset(coords.lat, coords.lon),
+    fetchQuakes(),
+    fetchNews(),
+    getCountryMeta(iso),
+    fetchHolidaysForIso3(iso, 45),
+    Promise.resolve(currencyForIso3(iso)),
+    fetchImfWeoForIso3(iso, ["NGDP_RPCH"]),
+    iso === "GBR" ? fetchUkCarbonIntensity() : Promise.resolve(null),
+  ]);
 
   let fxRaw: {
     currency: string;
@@ -125,7 +182,9 @@ export async function GET(
       fxRaw = {
         currency,
         usdPerUnit:
-          perUsd != null && perUsd !== 0 ? Math.round((1 / perUsd) * 1e6) / 1e6 : null,
+          perUsd != null && perUsd !== 0
+            ? Math.round((1 / perUsd) * 1e6) / 1e6
+            : null,
         provider: rates.provider,
       };
     }
@@ -149,6 +208,15 @@ export async function GET(
       const lower = t.toLowerCase();
       return needles.some((n) => n && lower.includes(n));
     });
+
+  const growthPts = imf.points.filter((p) => p.indicatorId === "NGDP_RPCH");
+  const yearNow = new Date().getUTCFullYear();
+  // Prefer current calendar year, else nearest realized, else nearest forecast.
+  const growthLatest =
+    growthPts.find((p) => p.year === yearNow) ??
+    [...growthPts].reverse().find((p) => !p.isForecast) ??
+    growthPts.find((p) => p.year === yearNow + 1) ??
+    (growthPts.length ? growthPts[growthPts.length - 1] : null);
 
   const payload: LivingPayload = {
     iso,
@@ -176,6 +244,33 @@ export async function GET(
           ? "Open-Meteo current forecast at mapped capital—local conditions vary."
           : "Open-Meteo at nearest mapped capital proxy—not exact national capital.",
     },
+    air: {
+      ...airRaw,
+      honesty:
+        "Open-Meteo air-quality current PM2.5 / European AQI at capital coords.",
+    },
+    sun: {
+      sunrise: sunRaw?.sunrise ?? null,
+      sunset: sunRaw?.sunset ?? null,
+      dayLengthSec: sunRaw?.dayLengthSec ?? null,
+      honesty: "sunrise-sunset.org civil sunrise/sunset at capital (UTC times).",
+    },
+    growth: {
+      year: growthLatest?.year ?? null,
+      value: growthLatest?.value ?? null,
+      isForecast: growthLatest?.isForecast ?? false,
+      honesty:
+        "IMF DataMapper WEO real GDP growth; forecast years labeled honestly.",
+    },
+    carbon:
+      iso === "GBR"
+        ? {
+            actual: carbon?.actual ?? carbon?.forecast ?? null,
+            index: carbon?.index ?? null,
+            honesty:
+              "UK National Grid Carbon Intensity API — GB grid only, not national footprint.",
+          }
+        : null,
     fx: fxRaw
       ? {
           currency: fxRaw.currency,
@@ -202,6 +297,8 @@ export async function GET(
   };
 
   return Response.json(payload, {
-    headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" },
+    headers: {
+      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120",
+    },
   });
 }

@@ -1,5 +1,6 @@
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { fetchFawazUsdRates } from "@/lib/open-apis/fawaz-fx";
+import { fetchOpenErUsdRates } from "@/lib/open-apis/open-er-api";
 import type { QuoteSnapshot } from "@/lib/markets/yahoo";
 
 const FRANKFURTER = "https://api.frankfurter.app/latest?from=USD";
@@ -72,6 +73,16 @@ export async function fetchFrankfurterRates(
       date: fawaz.date,
       stale: false,
       provider: "fawazahmed0/exchange-api",
+    };
+  }
+
+  const openEr = await fetchOpenErUsdRates(unique);
+  if (openEr) {
+    return {
+      rates: openEr.rates,
+      date: openEr.date,
+      stale: false,
+      provider: "open.er-api.com",
     };
   }
 

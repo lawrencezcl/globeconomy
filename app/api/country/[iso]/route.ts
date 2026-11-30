@@ -1,4 +1,6 @@
 import { getCountryMeta } from "@/lib/open-apis/country-meta";
+import { fetchEurostatHicp } from "@/lib/open-apis/eurostat";
+import { fetchImfWeoForIso3 } from "@/lib/open-apis/imf-datamapper";
 import { fetchHolidaysForIso3 } from "@/lib/open-apis/nager-holidays";
 import { fetchWorldBankLatest } from "@/lib/open-apis/worldbank";
 
@@ -15,10 +17,11 @@ export async function GET(
     return Response.json({ error: "iso3 required" }, { status: 400 });
   }
 
-  const [meta, holidays, macro] = await Promise.all([
+  const [meta, holidays, macro, imf] = await Promise.all([
     getCountryMeta(iso),
     fetchHolidaysForIso3(iso, 60),
     fetchWorldBankLatest(iso),
+    fetchImfWeoForIso3(iso),
   ]);
 
   if (!meta) {
@@ -30,6 +33,8 @@ export async function GET(
       },
     );
   }
+
+  const eurostat = await fetchEurostatHicp(meta.iso2);
 
   return Response.json(
     {
@@ -48,6 +53,22 @@ export async function GET(
         honesty:
           "Latest non-null observation per indicator from World Bank Open Data (mrnev=1). Not same vintage as offline deep.json.",
       },
+      imfWeo: {
+        points: imf.points,
+        source: imf.source,
+        stale: imf.stale,
+        honesty:
+          "IMF DataMapper WEO annual series; years ≥ current UTC year are staff forecasts, not realized outcomes.",
+      },
+      eurostatHicp: eurostat
+        ? {
+            points: eurostat.points,
+            source: eurostat.source,
+            stale: eurostat.stale,
+            honesty:
+              "Eurostat HICP monthly annual rate (CP00). Only EU / euro-area geos; null for non-EU.",
+          }
+        : null,
       fetchedAt: new Date().toISOString(),
     },
     {
