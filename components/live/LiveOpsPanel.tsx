@@ -13,6 +13,7 @@ import type {
   WeatherSnapshot,
 } from "@/lib/live-sources";
 import { HoloFrame } from "@/components/live/HoloFrame";
+import { RegionalMarketsBoard } from "@/components/live/RegionalMarketsBoard";
 import { cn } from "@/lib/utils";
 
 type LiveOpsPanelProps = {
@@ -132,6 +133,12 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
         </HoloFrame>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-3.5 py-3 text-xs text-zinc-200">
+          <RegionalMarketsBoard
+            open={open}
+            onOpenChange={onOpenChange}
+            embedded
+          />
+
           {loading && !bundle ? (
             <p className="text-zinc-500">{t("loading")}</p>
           ) : null}

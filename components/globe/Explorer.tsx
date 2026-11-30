@@ -12,6 +12,10 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { BarChart2, Lightbulb } from "lucide-react";
 import { LiveOpsPanel, LiveOpsToggle } from "@/components/live/LiveOpsPanel";
+import {
+  MarketsToggle,
+  RegionalMarketsBoard,
+} from "@/components/live/RegionalMarketsBoard";
 import { TopBar } from "@/components/globe/TopBar";
 import { CountryPanel } from "@/components/globe/CountryPanel";
 import { MetricSwitcher } from "@/components/globe/MetricSwitcher";
@@ -106,6 +110,7 @@ function ExplorerView() {
   const [constellationToast, setConstellationToast] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [liveOpsOpen, setLiveOpsOpen] = useState(false);
+  const [marketsOpen, setMarketsOpen] = useState(false);
   const [globeRingFlashAt, setGlobeRingFlashAt] = useState(0);
   const [liveLayers, setLiveLayers] =
     useState<LiveLayerToggles>(DEFAULT_LIVE_LAYERS);
@@ -462,6 +467,10 @@ function ExplorerView() {
             <Lightbulb className="h-4 w-4" />
             {tGlobe("insights")}
           </Button>
+          <MarketsToggle
+            active={marketsOpen}
+            onClick={() => setMarketsOpen((v) => !v)}
+          />
           <LiveOpsToggle
             active={liveOpsOpen}
             onClick={() => setLiveOpsOpen((v) => !v)}
@@ -482,6 +491,10 @@ function ExplorerView() {
         </div>
       )}
 
+      <RegionalMarketsBoard
+        open={marketsOpen}
+        onOpenChange={setMarketsOpen}
+      />
       <LiveOpsPanel open={liveOpsOpen} onOpenChange={setLiveOpsOpen} />
 
       {mode === "analyze" && !selectedIsoA3 && (

@@ -268,6 +268,21 @@
       "tradePctGdp": "Trade"
     }
   },
+  "markets": {
+    "toggle": "Markets",
+    "title": "Regional markets",
+    "close": "Close markets",
+    "loading": "Loading unofficial market snapshots…",
+    "disclaimer": "Delayed/unofficial public quotes—not investment advice.",
+    "regions": "Regions",
+    "equities": "Equities",
+    "fx": "FX (USD base)",
+    "bonds": "Bonds / yields",
+    "asOf": "As of",
+    "empty": "Markets feed unavailable—will retry.",
+    "stale": "cached / mock fallback",
+    "fxNote": "FX: Frankfurter ECB reference. Indices/yields: unofficial Yahoo chart API—may lag exchange hours."
+  },
   "liveOps": {
     "toggle": "Live Ops",
     "title": "Live Ops",
