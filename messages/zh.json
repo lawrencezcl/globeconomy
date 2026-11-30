@@ -267,5 +267,27 @@
       "unemploymentPct": "失业",
       "tradePctGdp": "贸易"
     }
+  },
+  "liveOps": {
+    "toggle": "Live Ops",
+    "title": "Live Ops 实况",
+    "close": "关闭 Live Ops",
+    "loading": "正在加载开放数据馈送…",
+    "honestyOpenData": "以下为公开源（汇率、地震、天气、新闻、空间站）—仅供参考，非专业行情。",
+    "honestyPulse": "底部滚动条仍为 WDI 演示脉冲，与上述开放实况分开。",
+    "fx": "汇率看板",
+    "fxNote": "数据来自 Frankfurter.app（ECB 参考汇率），非彭博级行情。",
+    "iss": "空间站",
+    "issCoords": "纬 {lat} · 经 {lng} · {time}",
+    "weather": "首都天气",
+    "windKmh": "km/h",
+    "weatherCode": "WMO 代码 {code}",
+    "quakes": "显著地震",
+    "unknownPlace": "未知区域",
+    "emptyQuakes": "当前 USGS 窗口内无显著事件。",
+    "news": "国际头条",
+    "empty": "馈送暂不可用，将自动重试。",
+    "stale": "缓存/回退",
+    "reconnecting": "实况流重连中…"
   }
 }

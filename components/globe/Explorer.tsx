@@ -11,6 +11,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { BarChart2, Lightbulb } from "lucide-react";
+import { LiveOpsPanel, LiveOpsToggle } from "@/components/live/LiveOpsPanel";
 import { TopBar } from "@/components/globe/TopBar";
 import { CountryPanel } from "@/components/globe/CountryPanel";
 import { MetricSwitcher } from "@/components/globe/MetricSwitcher";
@@ -103,6 +104,7 @@ function ExplorerView() {
   const [constellationEnabled, setConstellationEnabled] = useState(false);
   const [constellationToast, setConstellationToast] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [liveOpsOpen, setLiveOpsOpen] = useState(false);
   const [liveLayers, setLiveLayers] =
     useState<LiveLayerToggles>(DEFAULT_LIVE_LAYERS);
 
@@ -437,6 +439,10 @@ function ExplorerView() {
             <Lightbulb className="h-4 w-4" />
             {tGlobe("insights")}
           </Button>
+          <LiveOpsToggle
+            active={liveOpsOpen}
+            onClick={() => setLiveOpsOpen((v) => !v)}
+          />
         </div>
         <div className="pointer-events-auto">
           <LiveLayersBar layers={liveLayers} onToggle={toggleLiveLayer} />
@@ -452,6 +458,8 @@ function ExplorerView() {
           />
         </div>
       )}
+
+      <LiveOpsPanel open={liveOpsOpen} onOpenChange={setLiveOpsOpen} />
 
       {mode === "analyze" && !selectedIsoA3 && (
         <p className="pointer-events-none absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-md border border-amber-500/30 bg-amber-950/60 px-3 py-2 text-xs text-amber-100">

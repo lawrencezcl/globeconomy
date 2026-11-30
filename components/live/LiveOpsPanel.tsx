@@ -1,0 +1,263 @@
+"use client";
+
+import { useMemo } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Radio, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useLiveBundle, useLiveStream } from "@/lib/live-client";
+import type {
+  FxSnapshot,
+  IssSnapshot,
+  NewsSnapshot,
+  QuakesSnapshot,
+  WeatherSnapshot,
+} from "@/lib/live-sources";
+import { cn } from "@/lib/utils";
+
+type LiveOpsPanelProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+function formatIssTime(ts: number, locale: string) {
+  if (!ts) return "—";
+  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
+  return new Intl.DateTimeFormat(loc, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(new Date(ts * 1000));
+}
+
+export function LiveOpsToggle({
+  onClick,
+  active,
+}: {
+  onClick: () => void;
+  active?: boolean;
+}) {
+  const t = useTranslations("liveOps");
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="secondary"
+      className={cn(
+        "gap-1 border-0 bg-transparent shadow-none hover:bg-white/10",
+        active && "text-sky-200",
+      )}
+      onClick={onClick}
+      aria-pressed={active}
+    >
+      <Radio className="h-4 w-4" />
+      {t("toggle")}
+    </Button>
+  );
+}
+
+export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
+  const locale = useLocale();
+  const t = useTranslations("liveOps");
+  const { bundle, loading } = useLiveBundle();
+  const { connected, byChannel } = useLiveStream();
+
+  const fx = useMemo(() => {
+    const stream = byChannel.fx?.payload as FxSnapshot | null | undefined;
+    return stream ?? bundle?.fx ?? null;
+  }, [byChannel.fx, bundle?.fx]);
+
+  const quakes = useMemo(() => {
+    const stream = byChannel.quakes?.payload as QuakesSnapshot | null | undefined;
+    return stream ?? bundle?.quakes ?? null;
+  }, [byChannel.quakes, bundle?.quakes]);
+
+  const weather = useMemo(() => {
+    const stream = byChannel.weather?.payload as WeatherSnapshot | null | undefined;
+    return stream ?? bundle?.weather ?? null;
+  }, [byChannel.weather, bundle?.weather]);
+
+  const news = useMemo(() => {
+    const stream = byChannel.news?.payload as NewsSnapshot | null | undefined;
+    return stream ?? bundle?.news ?? null;
+  }, [byChannel.news, bundle?.news]);
+
+  const iss = useMemo(() => {
+    const stream = byChannel.iss?.payload as IssSnapshot | null | undefined;
+    return stream ?? bundle?.iss ?? null;
+  }, [byChannel.iss, bundle?.iss]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="pointer-events-auto absolute right-3 top-[4.5rem] z-[55] w-[min(100vw-1.5rem,24rem)] sm:right-4"
+      role="region"
+      aria-label={t("title")}
+    >
+      <div className="glass-panel flex max-h-[min(70dvh,32rem)] flex-col overflow-hidden shadow-xl shadow-black/40">
+        <header className="flex items-start justify-between gap-2 border-b border-white/10 px-3.5 py-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "h-2 w-2 shrink-0 rounded-full",
+                  connected ? "bg-emerald-400 animate-pulse" : "bg-amber-400",
+                )}
+                aria-hidden
+              />
+              <h2 className="text-sm font-semibold text-white">{t("title")}</h2>
+            </div>
+            <p className="mt-1 text-[10px] leading-snug text-zinc-400">
+              {t("honestyOpenData")}
+            </p>
+            <p className="mt-0.5 text-[10px] leading-snug text-amber-200/80">
+              {t("honestyPulse")}
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-8 w-8 shrink-0 p-0 text-zinc-400 hover:text-white"
+            onClick={() => onOpenChange(false)}
+            aria-label={t("close")}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </header>
+
+        <div className="flex-1 space-y-4 overflow-y-auto px-3.5 py-3 text-xs text-zinc-200">
+          {loading && !bundle ? (
+            <p className="text-zinc-500">{t("loading")}</p>
+          ) : null}
+
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("fx")}{" "}
+              {fx?.stale ? (
+                <span className="text-amber-300/90">({t("stale")})</span>
+              ) : null}
+            </h3>
+            {fx && Object.keys(fx.rates).length ? (
+              <ul className="grid grid-cols-2 gap-1.5">
+                {Object.entries(fx.rates).map(([quote, rate]) => (
+                  <li
+                    key={quote}
+                    className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5 tabular-nums"
+                  >
+                    <span className="text-zinc-400">USD→{quote}</span>
+                    <span className="ml-2 font-medium text-white">
+                      {rate.toFixed(quote === "JPY" ? 2 : 4)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-zinc-500">{t("empty")}</p>
+            )}
+            <p className="mt-1 text-[10px] text-zinc-500">{t("fxNote")}</p>
+          </section>
+
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("iss")}
+            </h3>
+            {iss && (iss.lat !== 0 || iss.lng !== 0) ? (
+              <p className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5 tabular-nums">
+                {t("issCoords", {
+                  lat: iss.lat.toFixed(2),
+                  lng: iss.lng.toFixed(2),
+                  time: formatIssTime(iss.timestamp, locale),
+                })}
+              </p>
+            ) : (
+              <p className="text-zinc-500">{t("empty")}</p>
+            )}
+          </section>
+
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("weather")}
+            </h3>
+            <ul className="flex flex-wrap gap-1.5">
+              {(weather?.capitals ?? []).map((c) => (
+                <li
+                  key={c.city}
+                  className="rounded-md border border-white/8 bg-black/35 px-2 py-1 text-[11px]"
+                  title={t("weatherCode", { code: String(c.weatherCode ?? "—") })}
+                >
+                  <span className="font-medium text-white">{c.city}</span>
+                  <span className="ml-1.5 tabular-nums text-zinc-300">
+                    {c.tempC != null ? `${Math.round(c.tempC)}°C` : "—"}
+                  </span>
+                  {c.windKmh != null ? (
+                    <span className="ml-1 text-zinc-500">
+                      {Math.round(c.windKmh)} {t("windKmh")}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("quakes")}
+            </h3>
+            <ul className="space-y-1">
+              {(quakes?.features ?? []).slice(0, 6).map((q) => (
+                <li
+                  key={q.id}
+                  className="rounded-md border border-white/8 bg-black/35 px-2 py-1 leading-snug"
+                >
+                  <span className="font-medium text-amber-100">
+                    M{q.mag?.toFixed(1) ?? "?"}
+                  </span>{" "}
+                  <span className="text-zinc-300">{q.place ?? t("unknownPlace")}</span>
+                  <span className="ml-1 tabular-nums text-zinc-500">
+                    {q.lat.toFixed(1)}°, {q.lng.toFixed(1)}°
+                  </span>
+                </li>
+              ))}
+              {!quakes?.features?.length ? (
+                <li className="text-zinc-500">{t("emptyQuakes")}</li>
+              ) : null}
+            </ul>
+          </section>
+
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("news")} {news?.source ? `· ${news.source}` : ""}
+            </h3>
+            <ul className="space-y-1.5">
+              {(news?.items ?? []).slice(0, 8).map((item) => (
+                <li key={item.link}>
+                  <a
+                    href={item.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="line-clamp-2 text-sky-100/95 underline decoration-sky-500/30 underline-offset-2 hover:text-white"
+                  >
+                    {item.title}
+                  </a>
+                  {item.pubDate ? (
+                    <span className="mt-0.5 block text-[10px] text-zinc-500">
+                      {item.pubDate}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+              {!news?.items?.length ? (
+                <li className="text-zinc-500">{t("empty")}</li>
+              ) : null}
+            </ul>
+          </section>
+
+          {!connected ? (
+            <p className="text-[10px] text-amber-200/90">{t("reconnecting")}</p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

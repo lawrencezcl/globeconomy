@@ -267,5 +267,27 @@
       "unemploymentPct": "Unemployment",
       "tradePctGdp": "Trade"
     }
+  },
+  "liveOps": {
+    "toggle": "Live Ops",
+    "title": "Live Ops",
+    "close": "Close Live Ops",
+    "loading": "Loading open-data feeds…",
+    "honestyOpenData": "Open public feeds (FX, quakes, weather, news, ISS)—reference quality, not professional market data.",
+    "honestyPulse": "Bottom ticker remains a demo WDI pulse—separate from these live open sources.",
+    "fx": "FX board",
+    "fxNote": "Rates from Frankfurter.app (ECB reference). Not Bloomberg-grade.",
+    "iss": "ISS track",
+    "issCoords": "Lat {lat} · Lon {lng} · {time}",
+    "weather": "Capital weather",
+    "windKmh": "km/h",
+    "weatherCode": "WMO code {code}",
+    "quakes": "Significant quakes",
+    "unknownPlace": "Unknown region",
+    "emptyQuakes": "No significant events in the current USGS window.",
+    "news": "World headlines",
+    "empty": "Feed unavailable—will retry.",
+    "stale": "cached / fallback",
+    "reconnecting": "Live stream reconnecting…"
   }
 }
