@@ -13,10 +13,16 @@ import type {
   WeatherSnapshot,
 } from "@/lib/live-sources";
 import { cn } from "@/lib/utils";
+import { LiveSkeletonBlocks } from "@/components/live/LiveSkeletonBlocks";
 
 type LiveOpsPanelProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+};
+
+export type LiveOpsPanelContentProps = {
+  embedded?: boolean;
+  className?: string;
 };
 
 function formatIssTime(ts: number, locale: string) {
@@ -55,10 +61,13 @@ export function LiveOpsToggle({
   );
 }
 
-export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
+export function LiveOpsPanelContent({
+  embedded = false,
+  className,
+}: LiveOpsPanelContentProps) {
   const locale = useLocale();
   const t = useTranslations("liveOps");
-  const { bundle, loading } = useLiveBundle();
+  const { bundle, loading, error } = useLiveBundle();
   const { connected, byChannel } = useLiveStream();
 
   const fx = useMemo(() => {
@@ -86,49 +95,60 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
     return stream ?? bundle?.iss ?? null;
   }, [byChannel.iss, bundle?.iss]);
 
-  if (!open) return null;
+  const loadingOnly = loading && !bundle;
 
   return (
     <div
-      className="pointer-events-auto absolute right-3 top-[4.5rem] z-[55] w-[min(100vw-1.5rem,24rem)] sm:right-4"
+      className={cn(
+        "flex flex-col text-xs text-zinc-200",
+        embedded ? "min-h-0 flex-1" : "",
+        className,
+      )}
       role="region"
       aria-label={t("title")}
     >
-      <div className="glass-panel flex max-h-[min(70dvh,32rem)] flex-col overflow-hidden shadow-xl shadow-black/40">
-        <header className="flex items-start justify-between gap-2 border-b border-white/10 px-3.5 py-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span
-                className={cn(
-                  "h-2 w-2 shrink-0 rounded-full",
-                  connected ? "bg-emerald-400 animate-pulse" : "bg-amber-400",
-                )}
-                aria-hidden
-              />
-              <h2 className="text-sm font-semibold text-white">{t("title")}</h2>
-            </div>
-            <p className="mt-1 text-[10px] leading-snug text-zinc-400">
-              {t("honestyOpenData")}
-            </p>
-            <p className="mt-0.5 text-[10px] leading-snug text-amber-200/80">
-              {t("honestyPulse")}
-            </p>
+      {!embedded ? (
+        <div className="mb-3 space-y-1 border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "h-2 w-2 shrink-0 rounded-full",
+                connected ? "animate-pulse bg-emerald-400" : "bg-amber-400",
+              )}
+              aria-hidden
+            />
+            <h2 className="text-sm font-semibold text-white">{t("title")}</h2>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-8 w-8 shrink-0 p-0 text-zinc-400 hover:text-white"
-            onClick={() => onOpenChange(false)}
-            aria-label={t("close")}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </header>
+          <p className="text-[10px] leading-snug text-zinc-400">
+            {t("honestyOpenData")}
+          </p>
+          <p className="text-[10px] leading-snug text-amber-200/80">
+            {t("honestyPulse")}
+          </p>
+        </div>
+      ) : (
+        <div className="mb-2 flex items-center gap-2">
+          <span
+            className={cn(
+              "h-1.5 w-1.5 shrink-0 rounded-full",
+              connected ? "animate-pulse bg-emerald-400" : "bg-amber-400",
+            )}
+            aria-hidden
+          />
+          <span className="text-[10px] text-zinc-500">
+            {connected ? t("title") : t("reconnecting")}
+          </span>
+        </div>
+      )}
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-3.5 py-3 text-xs text-zinc-200">
-          {loading && !bundle ? (
-            <p className="text-zinc-500">{t("loading")}</p>
+        <div className="flex-1 space-y-4 overflow-y-auto">
+          {loadingOnly ? (
+            <LiveSkeletonBlocks rows={5} label={t("loading")} />
+          ) : null}
+          {error && !bundle ? (
+            <p className="rounded-md border border-amber-500/25 bg-amber-950/40 px-2 py-2 text-[11px] text-amber-100/90">
+              {t("empty")}
+            </p>
           ) : null}
 
           <section>
@@ -253,10 +273,39 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
             </ul>
           </section>
 
-          {!connected ? (
+          {!connected && !loadingOnly ? (
             <p className="text-[10px] text-amber-200/90">{t("reconnecting")}</p>
           ) : null}
         </div>
+    </div>
+  );
+}
+
+export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
+  const t = useTranslations("liveOps");
+  if (!open) return null;
+
+  return (
+    <div
+      className="pointer-events-auto absolute right-3 top-[4.5rem] z-[55] w-[min(100vw-1.5rem,24rem)] sm:right-4"
+      role="region"
+      aria-label={t("title")}
+    >
+      <div className="glass-panel flex max-h-[min(70dvh,32rem)] flex-col overflow-hidden px-3.5 py-3 shadow-xl shadow-black/40">
+        <header className="mb-2 flex items-start justify-between gap-2">
+          <span className="sr-only">{t("title")}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="ml-auto h-8 w-8 shrink-0 p-0 text-zinc-400 hover:text-white"
+            onClick={() => onOpenChange(false)}
+            aria-label={t("close")}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </header>
+        <LiveOpsPanelContent />
       </div>
     </div>
   );

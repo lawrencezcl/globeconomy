@@ -11,7 +11,12 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { BarChart2, Lightbulb } from "lucide-react";
-import { LiveOpsPanel, LiveOpsToggle } from "@/components/live/LiveOpsPanel";
+import { LiveOpsToggle } from "@/components/live/LiveOpsPanel";
+import {
+  CommandCenterDock,
+  useCommandCenterShortcut,
+  type CommandCenterTab,
+} from "@/components/live/CommandCenterDock";
 import { TopBar } from "@/components/globe/TopBar";
 import { CountryPanel } from "@/components/globe/CountryPanel";
 import { MetricSwitcher } from "@/components/globe/MetricSwitcher";
@@ -48,8 +53,6 @@ import {
 import { LiveTicker } from "@/components/live/LiveTicker";
 import { PulseToasts } from "@/components/live/PulseToasts";
 import { LiveLayersBar } from "@/components/live/LiveLayersBar";
-import { EarthCameraBay } from "@/components/live/EarthCameraBay";
-import { LivingPowerStrip } from "@/components/live/LivingPowerStrip";
 import { CinemaAtmosphere } from "@/components/live/CinemaAtmosphere";
 import { useGlobeLiveData } from "@/components/live/useGlobeLiveData";
 import {
@@ -104,7 +107,9 @@ function ExplorerView() {
   const [constellationEnabled, setConstellationEnabled] = useState(false);
   const [constellationToast, setConstellationToast] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const [liveOpsOpen, setLiveOpsOpen] = useState(false);
+  const [commandCenterOpen, setCommandCenterOpen] = useState(false);
+  const [commandCenterTab, setCommandCenterTab] =
+    useState<CommandCenterTab>("ops");
   const [liveLayers, setLiveLayers] =
     useState<LiveLayerToggles>(DEFAULT_LIVE_LAYERS);
 
@@ -136,6 +141,21 @@ function ExplorerView() {
     [],
   );
   useCommandPaletteShortcut(toggleCommand);
+
+  const openCommandCenter = useCallback(
+    (tab: CommandCenterTab = "ops") => {
+      setCommandCenterTab(tab);
+      setCommandCenterOpen(true);
+    },
+    [],
+  );
+
+  const toggleCommandCenterOps = useCallback(() => {
+    setCommandCenterTab("ops");
+    setCommandCenterOpen((v) => !v);
+  }, []);
+
+  useCommandCenterShortcut(() => openCommandCenter("ops"));
 
   const metric = useMemo(
     () => parseMetric(searchParams.get("metric")),
@@ -381,6 +401,13 @@ function ExplorerView() {
         onApplyInsight={applyInsight}
         onOpenRankings={() => setRankingsOpen(true)}
         onOpenInsights={() => setInsightsOpen(true)}
+        onOpenLiveOps={() => openCommandCenter("ops")}
+        onOpenEarthCamera={() => {
+          setLiveLayers((prev) => ({ ...prev, cinema: true }));
+          openCommandCenter("cinema");
+        }}
+        onToggleQuakesLayer={() => toggleLiveLayer("quakes")}
+        quakesLayerOn={liveLayers.quakes}
       />
 
       <div
@@ -440,8 +467,8 @@ function ExplorerView() {
             {tGlobe("insights")}
           </Button>
           <LiveOpsToggle
-            active={liveOpsOpen}
-            onClick={() => setLiveOpsOpen((v) => !v)}
+            active={commandCenterOpen && commandCenterTab === "ops"}
+            onClick={toggleCommandCenterOps}
           />
         </div>
         <div className="pointer-events-auto">
@@ -449,17 +476,14 @@ function ExplorerView() {
         </div>
       </div>
 
-      {liveLayers.cinema && (
-        <div className="pointer-events-none absolute bottom-11 left-3 z-50 flex max-h-[min(50vh,28rem)] flex-col gap-2 sm:left-4 sm:bottom-[7.5rem]">
-          <EarthCameraBay isoA3={selectedIsoA3} />
-          <LivingPowerStrip
-            isoA3={selectedIsoA3}
-            countryName={selectedName}
-          />
-        </div>
-      )}
-
-      <LiveOpsPanel open={liveOpsOpen} onOpenChange={setLiveOpsOpen} />
+      <CommandCenterDock
+        open={commandCenterOpen}
+        onOpenChange={setCommandCenterOpen}
+        tab={commandCenterTab}
+        onTabChange={setCommandCenterTab}
+        isoA3={selectedIsoA3}
+        countryName={selectedName}
+      />
 
       {mode === "analyze" && !selectedIsoA3 && (
         <p className="pointer-events-none absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-md border border-amber-500/30 bg-amber-950/60 px-3 py-2 text-xs text-amber-100">
@@ -506,6 +530,7 @@ function ExplorerView() {
         onToggleCompare={toggleCompare}
         year={year}
         metric={metric}
+        onFocusLive={() => openCommandCenter("living")}
       />
 
       <Sheet open={rankingsOpen} onOpenChange={setRankingsOpen}>

@@ -37,6 +37,7 @@ type CountryPanelProps = {
   onToggleCompare: (isoA3: string) => void;
   year: number;
   metric: ChoroplethMetric;
+  onFocusLive?: () => void;
 };
 
 const PREVIEW_METRICS: { id: MetricId; labelKey: string }[] = [
@@ -70,9 +71,11 @@ export function CountryPanel({
   onToggleCompare,
   year,
   metric,
+  onFocusLive,
 }: CountryPanelProps) {
   const t = useTranslations("panel");
   const tLiving = useTranslations("living");
+  const tCc = useTranslations("commandCenter");
   const [livingOpen, setLivingOpen] = useState(false);
   const locale = useLocale();
   const ctx = anonymousContext();
@@ -133,6 +136,17 @@ export function CountryPanel({
             >
               {tLiving("openLivingNow")}
             </Button>
+
+            {onFocusLive ? (
+              <Button
+                type="button"
+                className="w-full border-teal-500/25 bg-teal-950/30 text-teal-100 hover:bg-teal-900/40"
+                variant="outline"
+                onClick={onFocusLive}
+              >
+                {tCc("focusLive")}
+              </Button>
+            ) : null}
 
             <Link href={`/c/${isoA3}`} className="block">
               <Button type="button" className="w-full" variant="default">
