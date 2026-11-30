@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "title": "GlobeConomy — Global Economy Explorer",
+    "description": "Explore GDP, inflation, and price levels on a 3D globe"
+  },
+  "brand": {
+    "name": "GlobeConomy",
+    "domain": "globeconomy.world",
+    "tagline": "Spin the globe. Read the economy."
+  },
+  "nav": {
+    "searchPlaceholder": "Search countries…",
+    "langZh": "中文",
+    "langEn": "EN",
+    "noResults": "No matching countries"
+  },
+  "globe": {
+    "hint": "Drag to rotate · Click a country for details",
+    "loading": "Loading globe…"
+  },
+  "panel": {
+    "title": "Country details",
+    "close": "Close",
+    "iso": "ISO",
+    "gdp": "GDP (USD bn)",
+    "gdpPerCapita": "GDP per capita (USD)",
+    "cpi": "CPI inflation (%)",
+    "priceLevel": "Price level index",
+    "year": "Data year",
+    "mockNote": "Placeholder mock data. World Bank / IMF / ICP adapters come next.",
+    "membershipNote": "City-level cost of living and other premium features will use membership gates (see lib/entitlements.ts)."
+  }
+}

@@ -2,8 +2,9 @@
 
 > 版本：v1.1 · 调研日期：2026-11-30（Asia/Shanghai） · 修订：多语言硬性要求 + 会员收费路线  
 > 状态：需求迭代中；MVP 脚手架与专项调研由多 Agent 并行推进  
-> 产品代号建议：**GlobeConomy** / **EarthCost**（待定）  
-> **硬性约束：** 多语言为 P0；会员与收费为后期必建能力（架构预留，MVP 不收费）
+> 产品品牌：**GlobeConomy** · 生产域名：**globeconomy.world**（已注册）  
+> **硬性约束：** 多语言为 P0；会员与收费为后期必建能力（架构预留，MVP 不收费）  
+> **部署：** Cloudflare Workers + GitHub（见 `docs/DEPLOYMENT.md`）
 
 ---
 
@@ -305,7 +306,7 @@
 | 重 GIS 备选 | CesiumJS | 仅当需要地形/卫星瓦片时；对 MVP 过重 |
 | 数据层 | 服务端定时拉取 → 规范化入库/静态 JSON；客户端读聚合包 | 避免浏览器打爆 WB/IMF 限流；可离线演示 |
 | 缓存 | CDN 静态指标包 + 按日/周刷新 | WDI 多为年频，实时性要求低 |
-| 托管 | Cloudflare / Vercel 等 | 静态+边缘函数即可 |
+| 托管 | **Cloudflare Workers（vinext）**；源码在 **GitHub** | 见 `docs/DEPLOYMENT.md`；不用 Vercel 作生产主路径 |
 
 ### 8.2 领域模型（简化）
 
@@ -436,3 +437,5 @@ GET /api/compare?countries=JP,DE&indicators=gdp_pc,pli
 | 2026-11-30 | 新增会员/收费后期必建规格与 entitlements 预留（F-21–F-23） |
 | 2026-11-30 | 路线图调整：M2 账号、M3 订阅收费、M4 团队/API |
 | 2026-11-30 | 启动多 Agent：i18n 调研、商业化调研、MVP 脚手架 |
+| 2026-11-30 | 部署目标定为 Cloudflare Workers（vinext）；代码仓库定为 GitHub（`docs/DEPLOYMENT.md`） |
+| 2026-11-30 | i18n 专项并入 `docs/I18N.md`；会员专项并入 `docs/MEMBERSHIP.md` |

@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "title": "GlobeConomy — 全球经济比较",
+    "description": "以三维地球探索各国 GDP、通胀与价格水平"
+  },
+  "brand": {
+    "name": "GlobeConomy",
+    "domain": "globeconomy.world",
+    "tagline": "转动地球，看懂经济"
+  },
+  "nav": {
+    "searchPlaceholder": "搜索国家…",
+    "langZh": "中文",
+    "langEn": "EN",
+    "noResults": "无匹配国家"
+  },
+  "globe": {
+    "hint": "拖拽旋转 · 点击国家查看详情",
+    "loading": "正在加载地球…"
+  },
+  "panel": {
+    "title": "国家详情",
+    "close": "关闭",
+    "iso": "ISO",
+    "gdp": "GDP（十亿美元）",
+    "gdpPerCapita": "人均 GDP（美元）",
+    "cpi": "CPI 通胀（%）",
+    "priceLevel": "价格水平指数",
+    "year": "数据年份",
+    "mockNote": "以上为占位 mock 数据，后续将接入 World Bank / IMF / ICP。",
+    "membershipNote": "城市级生活成本等高级能力将通过会员门控开放（见 lib/entitlements.ts）。"
+  }
+}
