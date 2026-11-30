@@ -81,7 +81,22 @@
     "openInsights": "Open insights panel",
     "openWorkbench": "Country workbench ({iso})",
     "current": "Active",
-    "hudSelected": "Selected"
+    "hudSelected": "Selected",
+    "groupLive": "Live & layers",
+    "openLiveOps": "Open Live Ops",
+    "openEarthCamera": "Open Earth Camera",
+    "toggleQuakesLayer": "Toggle quakes layer",
+    "layerOn": "Layer on",
+    "layerOff": "Layer off"
+  },
+  "commandCenter": {
+    "title": "Command Center",
+    "close": "Close Command Center",
+    "tab_ops": "Ops",
+    "tab_cinema": "Cinema",
+    "tab_living": "Living",
+    "shortcutHint": "Press L to open · Live Ops button opens Ops tab",
+    "focusLive": "Focus live (Command Center)"
   },
   "nav": {
     "searchPlaceholder": "Search countries…",

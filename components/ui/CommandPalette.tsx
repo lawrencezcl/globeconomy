@@ -10,11 +10,14 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import {
   BarChart2,
+  Clapperboard,
   Command,
   Globe2,
   LayoutGrid,
   Lightbulb,
+  Radio,
   TrendingUp,
+  Waves,
 } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
@@ -39,6 +42,10 @@ export type CommandPaletteProps = {
   onApplyInsight: (preset: InsightPreset) => void;
   onOpenRankings: () => void;
   onOpenInsights: () => void;
+  onOpenLiveOps?: () => void;
+  onOpenEarthCamera?: () => void;
+  onToggleQuakesLayer?: () => void;
+  quakesLayerOn?: boolean;
 };
 
 type CommandItem = {
@@ -67,6 +74,10 @@ export function CommandPalette({
   onApplyInsight,
   onOpenRankings,
   onOpenInsights,
+  onOpenLiveOps,
+  onOpenEarthCamera,
+  onToggleQuakesLayer,
+  quakesLayerOn,
 }: CommandPaletteProps) {
   const t = useTranslations("command");
   const tMetrics = useTranslations("metrics");
@@ -130,6 +141,49 @@ export function CommandPalette({
       },
     ];
 
+    if (onOpenLiveOps) {
+      routes.push({
+        id: "route-live-ops",
+        group: "route",
+        label: t("openLiveOps"),
+        subtitle: t("groupLive"),
+        keywords: "live ops feeds fx quakes",
+        icon: <Radio className="h-4 w-4 text-emerald-300" />,
+        run: () => {
+          onOpenLiveOps();
+          onOpenChange(false);
+        },
+      });
+    }
+    if (onOpenEarthCamera) {
+      routes.push({
+        id: "route-earth-camera",
+        group: "route",
+        label: t("openEarthCamera"),
+        subtitle: t("groupLive"),
+        keywords: "earth camera cinema satellite cams",
+        icon: <Clapperboard className="h-4 w-4 text-violet-300" />,
+        run: () => {
+          onOpenEarthCamera();
+          onOpenChange(false);
+        },
+      });
+    }
+    if (onToggleQuakesLayer) {
+      routes.push({
+        id: "route-toggle-quakes",
+        group: "route",
+        label: t("toggleQuakesLayer"),
+        subtitle: quakesLayerOn ? t("layerOn") : t("layerOff"),
+        keywords: "quakes layer usgs globe",
+        icon: <Waves className="h-4 w-4 text-amber-200" />,
+        run: () => {
+          onToggleQuakesLayer();
+          onOpenChange(false);
+        },
+      });
+    }
+
     if (selectedIsoA3) {
       routes.push({
         id: `route-workbench-${selectedIsoA3}`,
@@ -186,6 +240,10 @@ export function CommandPalette({
     onOpenRankings,
     onOpenInsights,
     onOpenChange,
+    onOpenLiveOps,
+    onOpenEarthCamera,
+    onToggleQuakesLayer,
+    quakesLayerOn,
   ]);
 
   const countryItems = useMemo((): CommandItem[] => {
@@ -209,7 +267,7 @@ export function CommandPalette({
 
   const filteredStatic = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return staticItems.slice(0, 12);
+    if (!q) return staticItems.slice(0, 16);
     return staticItems.filter(
       (item) =>
         item.label.toLowerCase().includes(q) ||

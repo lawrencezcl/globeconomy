@@ -81,7 +81,22 @@
     "openInsights": "打开洞察",
     "openWorkbench": "国家工作台（{iso}）",
     "current": "当前",
-    "hudSelected": "已选"
+    "hudSelected": "已选",
+    "groupLive": "实况与图层",
+    "openLiveOps": "打开 Live Ops",
+    "openEarthCamera": "打开地球镜头",
+    "toggleQuakesLayer": "切换地震图层",
+    "layerOn": "图层已开",
+    "layerOff": "图层已关"
+  },
+  "commandCenter": {
+    "title": "指挥中心",
+    "close": "关闭指挥中心",
+    "tab_ops": "实况",
+    "tab_cinema": "影院",
+    "tab_living": "生活",
+    "shortcutHint": "按 L 打开 · Live Ops 按钮进入实况页",
+    "focusLive": "聚焦实况（指挥中心）"
   },
   "nav": {
     "searchPlaceholder": "搜索国家…",
