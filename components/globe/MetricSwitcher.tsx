@@ -34,7 +34,8 @@ export function MetricSwitcher({ metric, year, onChange }: MetricSwitcherProps) 
               variant={metric === m ? "default" : "ghost"}
               className={cn(
                 "h-7 px-2 text-[10px]",
-                metric === m && "shadow-sm shadow-sky-900/40",
+                metric === m &&
+                  "shadow-sm shadow-sky-900/40 motion-safe:toggle-glow-pulse",
                 metric !== m && "text-zinc-300",
               )}
               onClick={() => onChange(m)}

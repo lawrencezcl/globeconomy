@@ -23,6 +23,7 @@ export function useGlobeLiveData(opts: {
 }) {
   const [quakes, setQuakes] = useState<QuakePoint[]>([]);
   const [iss, setIss] = useState<IssPosition | null>(null);
+  const [issTrail, setIssTrail] = useState<IssPosition[]>([]);
   const [weather, setWeather] = useState<WeatherCapitalPoint[]>([]);
 
   useEffect(() => {
@@ -46,7 +47,13 @@ export function useGlobeLiveData(opts: {
     let cancelled = false;
     const load = () => {
       fetchIss().then((p) => {
-        if (!cancelled && p) setIss(p);
+        if (!cancelled && p) {
+          setIss(p);
+          setIssTrail((prev) => {
+            const next = [...prev, p].slice(-3);
+            return next;
+          });
+        }
       });
     };
     load();
@@ -73,5 +80,5 @@ export function useGlobeLiveData(opts: {
     };
   }, [opts.weather]);
 
-  return { quakes, iss, weather };
+  return { quakes, iss, issTrail, weather };
 }

@@ -51,6 +51,7 @@ import { LiveLayersBar } from "@/components/live/LiveLayersBar";
 import { EarthCameraBay } from "@/components/live/EarthCameraBay";
 import { LivingPowerStrip } from "@/components/live/LivingPowerStrip";
 import { CinemaAtmosphere } from "@/components/live/CinemaAtmosphere";
+import { ImpactFlash } from "@/components/live/ImpactFlash";
 import { useGlobeLiveData } from "@/components/live/useGlobeLiveData";
 import {
   DEFAULT_LIVE_LAYERS,
@@ -105,6 +106,7 @@ function ExplorerView() {
   const [constellationToast, setConstellationToast] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [liveOpsOpen, setLiveOpsOpen] = useState(false);
+  const [globeRingFlashAt, setGlobeRingFlashAt] = useState(0);
   const [liveLayers, setLiveLayers] =
     useState<LiveLayerToggles>(DEFAULT_LIVE_LAYERS);
 
@@ -112,7 +114,7 @@ function ExplorerView() {
     setLiveLayers((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
-  const { quakes, iss, weather } = useGlobeLiveData({
+  const { quakes, iss, issTrail, weather } = useGlobeLiveData({
     quakes: liveLayers.quakes,
     weather: liveLayers.weather,
     iss: liveLayers.iss,
@@ -123,13 +125,28 @@ function ExplorerView() {
       buildGlobeLiveLayers({
         quakes,
         iss,
+        issTrail,
         weather,
         showQuakes: liveLayers.quakes,
         showWeather: liveLayers.weather,
         showIss: liveLayers.iss,
       }),
-    [quakes, iss, weather, liveLayers.quakes, liveLayers.weather, liveLayers.iss],
+    [
+      quakes,
+      iss,
+      issTrail,
+      weather,
+      liveLayers.quakes,
+      liveLayers.weather,
+      liveLayers.iss,
+    ],
   );
+
+  const latestQuakeSignal = useMemo(() => {
+    if (!quakes.length) return null;
+    const newest = quakes.reduce((a, b) => (b.time > a.time ? b : a));
+    return newest.id;
+  }, [quakes]);
 
   const toggleCommand = useCallback(
     () => setCommandOpen((v) => !v),
@@ -312,7 +329,12 @@ function ExplorerView() {
         liveLayers.cinema && "explorer-cinema-mode",
       )}
     >
-      <CinemaAtmosphere active={liveLayers.cinema} />
+      <CinemaAtmosphere active={liveLayers.cinema} scanlines={liveLayers.cinema} />
+      <ImpactFlash
+        quakeSignal={liveLayers.quakes ? latestQuakeSignal : null}
+        liveOpsOpen={liveOpsOpen}
+        onGlobeRingFlash={() => setGlobeRingFlashAt(Date.now())}
+      />
       <GlobeView
         locale={locale}
         selectedIsoA3={selectedIsoA3}
@@ -325,6 +347,7 @@ function ExplorerView() {
         livePoints={livePoints}
         liveRings={liveRings}
         cinemaGlow={liveLayers.cinema}
+        ringFlashAt={globeRingFlashAt}
         onCountriesLoaded={onCountriesLoaded}
         onSelectCountry={({ isoA3, name }) => selectByIso(isoA3, name)}
       />
