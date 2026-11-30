@@ -17,6 +17,12 @@ import {
   type CountrySummary,
 } from "@/lib/countries";
 import { colorForMetric, type ChoroplethMetric } from "@/lib/choropleth";
+import { buildConstellationArcs } from "@/lib/constellation";
+import {
+  heartbeatBpm,
+  heartbeatEmissiveBoost,
+  pulseFactor,
+} from "@/lib/surprise-heartbeat";
 
 type CountryFeature = Feature<Geometry, CountryFeatureProperties>;
 
@@ -26,6 +32,8 @@ type GlobeViewProps = {
   compareIsos: string[];
   metric: ChoroplethMetric;
   year?: number;
+  heartbeatEnabled?: boolean;
+  constellationEnabled?: boolean;
   onCountriesLoaded: (countries: CountrySummary[]) => void;
   onSelectCountry: (payload: {
     isoA3: string;
@@ -41,6 +49,8 @@ export function GlobeView({
   compareIsos,
   metric,
   year,
+  heartbeatEnabled = false,
+  constellationEnabled = false,
   onCountriesLoaded,
   onSelectCountry,
 }: GlobeViewProps) {
@@ -49,26 +59,77 @@ export function GlobeView({
   const featuresRef = useRef<CountryFeature[]>([]);
   const size = useElementSize(containerRef);
   const features = useCountryFeatures(onCountriesLoaded);
+  const [pulsePhase, setPulsePhase] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const flyTokenRef = useRef(0);
 
   featuresRef.current = features;
 
-  // New object refs force polygon recolor when metric / selection / compare changes
+  const centroidByIso = useMemo(() => {
+    const map: Record<string, { lat: number; lng: number }> = {};
+    for (const f of features) {
+      const iso = resolveIsoA3(f.properties || {});
+      if (!iso) continue;
+      const [lng, lat] = roughCentroid(f);
+      map[iso] = { lat, lng };
+    }
+    return map;
+  }, [features]);
+
+  const constellationArcs = useMemo(() => {
+    if (!constellationEnabled) return [];
+    return buildConstellationArcs(centroidByIso, year);
+  }, [constellationEnabled, centroidByIso, year]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const apply = () => setReducedMotion(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+
+  useEffect(() => {
+    if (!heartbeatEnabled || reducedMotion) return;
+    const bpm = heartbeatBpm(year);
+    const periodMs = (60_000 / bpm) * 2;
+    let start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      const phase = (elapsed / periodMs) * Math.PI * 2;
+      setPulsePhase(phase);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [heartbeatEnabled, reducedMotion, year]);
+
   const polygonsData = useMemo(
     () =>
       features.map((f) => ({
         ...f,
-        __paint: `${metric}:${year ?? ""}:${selectedIsoA3}:${compareIsos.join(",")}`,
+        __paint: `${metric}:${year ?? ""}:${selectedIsoA3}:${compareIsos.join(",")}:${heartbeatEnabled}:${Math.floor(pulsePhase * 10)}:${constellationEnabled}`,
       })),
-    [features, metric, year, selectedIsoA3, compareIsos],
+    [
+      features,
+      metric,
+      year,
+      selectedIsoA3,
+      compareIsos,
+      heartbeatEnabled,
+      pulsePhase,
+      constellationEnabled,
+    ],
   );
 
   useEffect(() => {
     const globe = globeRef.current;
     if (!globe || features.length === 0) return;
-    globe.controls().autoRotate = true;
-    globe.controls().autoRotateSpeed = 0.35;
+    globe.controls().autoRotate = !constellationEnabled;
+    globe.controls().autoRotateSpeed = constellationEnabled ? 0.15 : 0.35;
     globe.pointOfView({ lat: 20, lng: 105, altitude: 2.2 }, 0);
-  }, [features.length]);
+  }, [features.length, constellationEnabled]);
 
   useEffect(() => {
     if (!selectedIsoA3 || !globeRef.current) return;
@@ -77,8 +138,21 @@ export function GlobeView({
     );
     if (!match) return;
     const [lng, lat] = roughCentroid(match);
-    globeRef.current.pointOfView({ lat, lng, altitude: 1.6 }, 1000);
-  }, [selectedIsoA3]);
+    const globe = globeRef.current;
+    const token = ++flyTokenRef.current;
+
+    if (reducedMotion) {
+      globe.pointOfView({ lat, lng, altitude: 1.6 }, 1000);
+      return;
+    }
+
+    globe.pointOfView({ lat, lng, altitude: 2.35 }, 350);
+    const settle = window.setTimeout(() => {
+      if (flyTokenRef.current !== token) return;
+      globe.pointOfView({ lat, lng, altitude: 1.6 }, 900);
+    }, 380);
+    return () => window.clearTimeout(settle);
+  }, [selectedIsoA3, reducedMotion]);
 
   return (
     <div ref={containerRef} className="absolute inset-0 bg-[#030712]">
@@ -90,26 +164,67 @@ export function GlobeView({
           backgroundColor="rgba(3,7,18,0)"
           globeImageUrl="/globe/earth-dark.jpg"
           bumpImageUrl="/globe/earth-topology.png"
-          atmosphereColor="#7dd3fc"
-          atmosphereAltitude={0.18}
+          atmosphereColor={constellationEnabled ? "#a5b4fc" : "#7dd3fc"}
+          atmosphereAltitude={constellationEnabled ? 0.22 : 0.18}
           polygonsData={polygonsData}
           polygonCapColor={(d) => {
             const iso = resolveIsoA3(
               (d as CountryFeature).properties || {},
             );
-            return colorForMetric(iso, metric, selectedIsoA3, compareIsos, year);
+            if (constellationEnabled) {
+              return "rgba(8, 15, 32, 0.72)";
+            }
+            let base = colorForMetric(
+              iso,
+              metric,
+              selectedIsoA3,
+              compareIsos,
+              year,
+            );
+            if (heartbeatEnabled) {
+              const pf = pulseFactor(iso, pulsePhase, year, reducedMotion);
+              const boost = heartbeatEmissiveBoost(iso, year);
+              base = modulateRgba(base, pf, boost);
+            }
+            return base;
           }}
-          polygonSideColor={() => "rgba(15, 23, 42, 0.25)"}
-          polygonStrokeColor={() => "rgba(226, 232, 240, 0.35)"}
+          polygonSideColor={() =>
+            constellationEnabled
+              ? "rgba(30, 41, 59, 0.15)"
+              : "rgba(15, 23, 42, 0.25)"
+          }
+          polygonStrokeColor={() =>
+            constellationEnabled
+              ? "rgba(148, 163, 184, 0.2)"
+              : "rgba(226, 232, 240, 0.35)"
+          }
           polygonAltitude={(d) => {
             const iso = resolveIsoA3(
               (d as CountryFeature).properties || {},
             );
-            if (iso === selectedIsoA3) return 0.014;
-            if (compareIsos.includes(iso)) return 0.01;
-            return 0.004;
+            if (constellationEnabled) return 0.002;
+            let alt = 0.004;
+            if (iso === selectedIsoA3) alt = 0.014;
+            else if (compareIsos.includes(iso)) alt = 0.01;
+            if (heartbeatEnabled) {
+              const pf = pulseFactor(iso, pulsePhase, year, reducedMotion);
+              alt *= 0.85 + pf * 0.35;
+            }
+            return alt;
           }}
-          polygonsTransitionDuration={280}
+          polygonsTransitionDuration={heartbeatEnabled ? 120 : 280}
+          arcsData={constellationArcs}
+          arcStartLat="startLat"
+          arcStartLng="startLng"
+          arcEndLat="endLat"
+          arcEndLng="endLng"
+          arcColor="color"
+          arcAltitude={0.22}
+          arcStroke={0.35}
+          arcDashLength={0.45}
+          arcDashGap={0.25}
+          arcDashAnimateTime={constellationEnabled ? 2800 : 0}
+          arcsTransitionDuration={600}
           onPolygonClick={(polygon) => {
             const feature = polygon as CountryFeature;
             const props = feature.properties || {};
@@ -127,6 +242,23 @@ export function GlobeView({
       )}
     </div>
   );
+}
+
+function modulateRgba(color: string, pulse: number, emissive: number): string {
+  const m = color.match(
+    /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/,
+  );
+  if (!m) return color;
+  let r = Number(m[1]);
+  let g = Number(m[2]);
+  let b = Number(m[3]);
+  const a = m[4] != null ? Number(m[4]) : 1;
+  const lift = 1 + emissive * 0.35;
+  r = Math.min(255, Math.round(r * lift));
+  g = Math.min(255, Math.round(g * lift));
+  b = Math.min(255, Math.round(b * lift));
+  const alpha = Math.min(0.92, a * (0.72 + pulse * 0.4));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 function useElementSize(ref: RefObject<HTMLDivElement | null>) {

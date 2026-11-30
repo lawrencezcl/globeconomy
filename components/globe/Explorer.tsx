@@ -8,6 +8,7 @@ import { BarChart2, Lightbulb } from "lucide-react";
 import { TopBar } from "@/components/globe/TopBar";
 import { CountryPanel } from "@/components/globe/CountryPanel";
 import { MetricSwitcher } from "@/components/globe/MetricSwitcher";
+import { HeartbeatMode } from "@/components/globe/HeartbeatMode";
 import { CompareTray } from "@/components/globe/CompareTray";
 import { YearScrubber } from "@/components/globe/YearScrubber";
 import { RankingsPanel } from "@/components/globe/RankingsPanel";
@@ -62,6 +63,7 @@ export function Explorer() {
   const searchParams = useSearchParams();
   const tGlobe = useTranslations("globe");
   const tModes = useTranslations("modes");
+  const tSurprise = useTranslations("surprise");
 
   const [countries, setCountries] = useState<CountrySummary[]>([]);
   const [selectedIsoA3, setSelectedIsoA3] = useState<string | null>(null);
@@ -72,6 +74,9 @@ export function Explorer() {
   const [rankingsOpen, setRankingsOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [heartbeatEnabled, setHeartbeatEnabled] = useState(false);
+  const [constellationEnabled, setConstellationEnabled] = useState(false);
+  const [constellationToast, setConstellationToast] = useState(false);
 
   const metric = useMemo(
     () => parseMetric(searchParams.get("metric")),
@@ -125,6 +130,26 @@ export function Explorer() {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (reduced.matches) setPlaying(false);
   }, []);
+
+  const unlockConstellation = useCallback(() => {
+    setConstellationEnabled(true);
+    setConstellationToast(true);
+  }, []);
+
+  useEffect(() => {
+    if (!constellationToast) return;
+    const id = window.setTimeout(() => setConstellationToast(false), 5200);
+    return () => window.clearTimeout(id);
+  }, [constellationToast]);
+
+  useEffect(() => {
+    if (!constellationEnabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setConstellationEnabled(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [constellationEnabled]);
 
   useEffect(() => {
     if (!playing || years.length < 2) return;
@@ -218,11 +243,40 @@ export function Explorer() {
         compareIsos={compareIsos}
         metric={metric}
         year={year}
+        heartbeatEnabled={heartbeatEnabled}
+        constellationEnabled={constellationEnabled}
         onCountriesLoaded={onCountriesLoaded}
         onSelectCountry={({ isoA3, name }) => selectByIso(isoA3, name)}
       />
 
-      <TopBar countries={countries} onSelectCountry={(iso) => selectByIso(iso)} />
+      <TopBar
+        countries={countries}
+        onSelectCountry={(iso) => selectByIso(iso)}
+        onConstellationUnlock={unlockConstellation}
+      />
+
+      {constellationToast && (
+        <div
+          role="status"
+          className="pointer-events-none absolute left-1/2 top-20 z-50 -translate-x-1/2 rounded-lg border border-indigo-400/40 bg-indigo-950/85 px-4 py-2.5 text-sm text-indigo-100 shadow-lg backdrop-blur-md"
+        >
+          {tSurprise("constellationFound")}
+        </div>
+      )}
+
+      {constellationEnabled && (
+        <div className="pointer-events-auto absolute right-3 top-[4.5rem] z-40 sm:right-4">
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="border border-indigo-400/30 bg-black/55 text-xs backdrop-blur-md"
+            onClick={() => setConstellationEnabled(false)}
+          >
+            {tSurprise("exitConstellation")}
+          </Button>
+        </div>
+      )}
 
       <div className="pointer-events-none absolute left-3 top-[4.5rem] z-40 flex flex-col gap-2 sm:left-4">
         <div className="pointer-events-auto flex rounded-md border border-white/10 bg-black/50 p-1 backdrop-blur-md">
@@ -289,6 +343,13 @@ export function Explorer() {
         year={year}
         onChange={(m) => syncUrl({ metric: m, year: defaultMapYear(m) })}
       />
+
+      <div className="pointer-events-auto absolute bottom-4 right-3 z-[60] sm:right-4 sm:bottom-[6.5rem]">
+        <HeartbeatMode
+          active={heartbeatEnabled}
+          onToggle={() => setHeartbeatEnabled((v) => !v)}
+        />
+      </div>
 
       <CompareTray
         compareIsos={compareIsos}

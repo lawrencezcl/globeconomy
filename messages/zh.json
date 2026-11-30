@@ -25,6 +25,12 @@
     "explore": "探索",
     "analyze": "分析"
   },
+  "surprise": {
+    "heartbeat": "世界脉搏",
+    "heartbeatHint": "按 GDP 增速节奏脉动各国着色",
+    "constellationFound": "你发现了星座模式",
+    "exitConstellation": "退出星座"
+  },
   "yearScrubber": {
     "play": "播放年份",
     "pause": "暂停",

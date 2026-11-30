@@ -25,6 +25,12 @@
     "explore": "Explore",
     "analyze": "Analyze"
   },
+  "surprise": {
+    "heartbeat": "Heartbeat",
+    "heartbeatHint": "Pulse country colors by GDP growth rhythm",
+    "constellationFound": "You found Constellation mode",
+    "exitConstellation": "Exit Constellation"
+  },
   "yearScrubber": {
     "play": "Play years",
     "pause": "Pause",

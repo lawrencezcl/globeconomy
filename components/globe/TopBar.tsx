@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,12 +12,21 @@ import {
   type CountrySummary,
 } from "@/lib/countries";
 
+const BRAND_CLICKS = 5;
+const BRAND_WINDOW_MS = 2500;
+const LONG_PRESS_MS = 750;
+
 type TopBarProps = {
   countries: CountrySummary[];
   onSelectCountry: (isoA3: string) => void;
+  onConstellationUnlock?: () => void;
 };
 
-export function TopBar({ countries, onSelectCountry }: TopBarProps) {
+export function TopBar({
+  countries,
+  onSelectCountry,
+  onConstellationUnlock,
+}: TopBarProps) {
   const t = useTranslations("nav");
   const brand = useTranslations("brand");
   const locale = useLocale();
@@ -25,6 +34,41 @@ export function TopBar({ countries, onSelectCountry }: TopBarProps) {
   const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const brandClicksRef = useRef(0);
+  const brandWindowStartRef = useRef(0);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const unlockConstellation = useCallback(() => {
+    onConstellationUnlock?.();
+  }, [onConstellationUnlock]);
+
+  const onBrandClick = useCallback(() => {
+    if (!onConstellationUnlock) return;
+    const now = Date.now();
+    if (now - brandWindowStartRef.current > BRAND_WINDOW_MS) {
+      brandClicksRef.current = 0;
+      brandWindowStartRef.current = now;
+    }
+    brandClicksRef.current += 1;
+    if (brandClicksRef.current >= BRAND_CLICKS) {
+      brandClicksRef.current = 0;
+      unlockConstellation();
+    }
+  }, [onConstellationUnlock, unlockConstellation]);
+
+  const onBrandPointerDown = useCallback(() => {
+    if (!onConstellationUnlock) return;
+    longPressTimerRef.current = setTimeout(() => {
+      unlockConstellation();
+    }, LONG_PRESS_MS);
+  }, [onConstellationUnlock, unlockConstellation]);
+
+  const clearLongPress = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
 
   const results = useMemo(
     () => filterCountries(countries, query, locale),
@@ -37,10 +81,20 @@ export function TopBar({ countries, onSelectCountry }: TopBarProps) {
 
   return (
     <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-3 p-3 sm:p-4">
-      <div className="pointer-events-auto rounded-md bg-black/45 px-3 py-2 backdrop-blur-md border border-white/10">
-        <p className="text-sm font-semibold tracking-wide text-zinc-50">
-          {brand("name")}
-        </p>
+      <div className="pointer-events-auto rounded-md border border-white/10 bg-black/45 px-3 py-2 backdrop-blur-md">
+        <button
+          type="button"
+          className="text-left"
+          onClick={onBrandClick}
+          onPointerDown={onBrandPointerDown}
+          onPointerUp={clearLongPress}
+          onPointerLeave={clearLongPress}
+          onPointerCancel={clearLongPress}
+        >
+          <p className="text-sm font-semibold tracking-wide text-zinc-50">
+            {brand("name")}
+          </p>
+        </button>
         <p className="text-[10px] tracking-wide text-sky-300/80">
           {brand("tagline")}
         </p>
