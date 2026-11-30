@@ -38,7 +38,7 @@ export function LiveLayersBar({ layers, onToggle, className }: Props) {
             className={cn(
               "cinema-layer-toggle rounded px-2 py-1 text-[11px] font-medium transition-colors",
               layers[key]
-                ? "bg-sky-500/30 text-sky-100 shadow-[0_0_12px_rgba(56,189,248,0.25)]"
+                ? "bg-sky-500/30 text-sky-100 shadow-[0_0_12px_rgba(56,189,248,0.25)] motion-safe:toggle-glow-pulse"
                 : "text-zinc-500 hover:text-zinc-200",
             )}
             aria-pressed={layers[key]}

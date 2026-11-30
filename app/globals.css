@@ -246,36 +246,193 @@ body::after {
 
 .cinema-aurora-boost {
   background:
-    radial-gradient(ellipse 90% 60% at 15% 0%, rgba(45, 212, 191, 0.16), transparent 55%),
-    radial-gradient(ellipse 75% 50% at 90% 15%, rgba(56, 189, 248, 0.14), transparent 52%),
-    radial-gradient(ellipse 70% 45% at 50% 100%, rgba(15, 23, 42, 0.4), transparent 50%);
+    radial-gradient(ellipse 95% 65% at 12% -5%, rgba(45, 212, 191, 0.22), transparent 58%),
+    radial-gradient(ellipse 80% 55% at 92% 12%, rgba(56, 189, 248, 0.2), transparent 54%),
+    radial-gradient(ellipse 70% 48% at 48% 105%, rgba(251, 191, 36, 0.08), transparent 52%),
+    radial-gradient(ellipse 70% 45% at 50% 100%, rgba(15, 23, 42, 0.45), transparent 50%);
   animation: cinema-aurora 22s ease-in-out infinite alternate;
+}
+
+.explorer-cinema-mode .cinema-aurora-boost {
+  opacity: 1;
 }
 
 @keyframes cinema-aurora {
   from {
-    opacity: 0.65;
+    opacity: 0.7;
     transform: scale(1);
   }
   to {
-    opacity: 0.95;
-    transform: scale(1.02);
+    opacity: 1;
+    transform: scale(1.035);
+  }
+}
+
+.cinema-particle-dust {
+  opacity: 0.55;
+  background-image:
+    radial-gradient(1px 1px at 12% 22%, rgba(125, 211, 252, 0.45), transparent),
+    radial-gradient(1px 1px at 78% 18%, rgba(45, 212, 191, 0.4), transparent),
+    radial-gradient(1.5px 1.5px at 44% 72%, rgba(251, 191, 36, 0.35), transparent),
+    radial-gradient(1px 1px at 88% 64%, rgba(56, 189, 248, 0.35), transparent),
+    radial-gradient(1px 1px at 24% 88%, rgba(14, 165, 233, 0.3), transparent);
+  background-size: 100% 100%;
+  animation: cinema-particle-drift 28s linear infinite;
+}
+
+@keyframes cinema-particle-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.65;
+  }
+  to {
+    transform: translate3d(1.5%, -2%, 0);
+    opacity: 0.5;
   }
 }
 
 .cinema-scanlines {
+  opacity: 0.055;
   background: repeating-linear-gradient(
     0deg,
     transparent,
     transparent 2px,
-    rgba(0, 0, 0, 0.35) 2px,
-    rgba(0, 0, 0, 0.35) 3px
+    rgba(14, 165, 233, 0.35) 2px,
+    rgba(14, 165, 233, 0.35) 3px
   );
+}
+
+.holo-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.holo-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    115deg,
+    rgba(56, 189, 248, 0.55),
+    rgba(45, 212, 191, 0.35) 35%,
+    rgba(251, 191, 36, 0.25) 65%,
+    rgba(56, 189, 248, 0.5)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: holo-border-shift 6s ease-in-out infinite alternate;
+}
+
+.holo-frame-corner {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: rgba(56, 189, 248, 0.65);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.holo-frame-corner-tl {
+  top: 0;
+  left: 0;
+  border-width: 1px 0 0 1px;
+}
+.holo-frame-corner-tr {
+  top: 0;
+  right: 0;
+  border-width: 1px 1px 0 0;
+}
+.holo-frame-corner-bl {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 1px 1px;
+}
+.holo-frame-corner-br {
+  bottom: 0;
+  right: 0;
+  border-width: 0 1px 1px 0;
+}
+
+@keyframes holo-border-shift {
+  from {
+    opacity: 0.55;
+    filter: hue-rotate(0deg);
+  }
+  to {
+    opacity: 0.9;
+    filter: hue-rotate(12deg);
+  }
+}
+
+.impact-flash-edge {
+  animation: impact-flash-radial 0.72s ease-out forwards;
+  background:
+    radial-gradient(ellipse 85% 55% at 50% 0%, rgba(56, 189, 248, 0.28), transparent 62%),
+    radial-gradient(ellipse 70% 50% at 0% 50%, rgba(45, 212, 191, 0.18), transparent 58%),
+    radial-gradient(ellipse 70% 50% at 100% 50%, rgba(251, 191, 36, 0.16), transparent 58%),
+    radial-gradient(ellipse 80% 45% at 50% 100%, rgba(14, 165, 233, 0.2), transparent 55%);
+  box-shadow:
+    inset 0 0 80px rgba(56, 189, 248, 0.12),
+    inset 0 0 40px rgba(251, 191, 36, 0.06);
+}
+
+@keyframes impact-flash-radial {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.toggle-glow-pulse {
+  animation: toggle-glow-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes toggle-glow-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 10px rgba(56, 189, 248, 0.22),
+      inset 0 0 6px rgba(14, 165, 233, 0.08);
+  }
+  50% {
+    box-shadow:
+      0 0 18px rgba(56, 189, 248, 0.42),
+      inset 0 0 10px rgba(45, 212, 191, 0.14);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cinema-aurora-boost {
     animation: none;
-    opacity: 0.75;
+    opacity: 0.8;
+  }
+
+  .cinema-particle-dust {
+    animation: none;
+    opacity: 0.4;
+  }
+
+  .holo-frame::before {
+    animation: none;
+    opacity: 0.7;
+  }
+
+  .toggle-glow-pulse {
+    animation: none;
   }
 }

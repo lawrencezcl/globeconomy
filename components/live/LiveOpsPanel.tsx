@@ -12,6 +12,7 @@ import type {
   QuakesSnapshot,
   WeatherSnapshot,
 } from "@/lib/live-sources";
+import { HoloFrame } from "@/components/live/HoloFrame";
 import { cn } from "@/lib/utils";
 
 type LiveOpsPanelProps = {
@@ -95,7 +96,11 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
       aria-label={t("title")}
     >
       <div className="glass-panel flex max-h-[min(70dvh,32rem)] flex-col overflow-hidden shadow-xl shadow-black/40">
-        <header className="flex items-start justify-between gap-2 border-b border-white/10 px-3.5 py-3">
+        <HoloFrame
+          as="header"
+          className="border-b border-white/10"
+          innerClassName="flex items-start justify-between gap-2 px-3.5 py-3"
+        >
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span
@@ -124,7 +129,7 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
           >
             <X className="h-4 w-4" />
           </Button>
-        </header>
+        </HoloFrame>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-3.5 py-3 text-xs text-zinc-200">
           {loading && !bundle ? (

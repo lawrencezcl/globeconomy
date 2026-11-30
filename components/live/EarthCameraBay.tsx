@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Camera, ExternalLink, Satellite } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { camForCountry } from "@/lib/cinema/city-cams";
+import { HoloFrame } from "@/components/live/HoloFrame";
 import { cn } from "@/lib/utils";
 
 type Tab = "satellite" | "city";
@@ -44,11 +45,12 @@ export function EarthCameraBay({ isoA3, className }: Props) {
     : null;
 
   return (
-    <div
+    <HoloFrame
       className={cn(
-        "glass-panel cinema-panel-glow pointer-events-auto flex w-[min(100vw-1.5rem,22rem)] flex-col overflow-hidden",
+        "glass-panel cinema-panel-glow pointer-events-auto w-[min(100vw-1.5rem,22rem)] overflow-hidden",
         className,
       )}
+      innerClassName="flex flex-col"
     >
       <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
         <span className="flex items-center gap-2 text-xs font-semibold text-sky-100">
@@ -136,6 +138,6 @@ export function EarthCameraBay({ isoA3, className }: Props) {
           {t("camAttribution", { city: cam.city, source: cam.attribution })}
         </p>
       )}
-    </div>
+    </HoloFrame>
   );
 }

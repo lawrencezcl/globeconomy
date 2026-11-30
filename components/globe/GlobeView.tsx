@@ -40,6 +40,8 @@ type GlobeViewProps = {
   livePoints?: GlobeLivePoint[];
   liveRings?: GlobeLiveRing[];
   cinemaGlow?: boolean;
+  /** Brief atmosphere boost when live impact flash fires. */
+  ringFlashAt?: number;
   onCountriesLoaded: (countries: CountrySummary[]) => void;
   onSelectCountry: (payload: {
     isoA3: string;
@@ -61,6 +63,7 @@ export function GlobeView({
   livePoints = [],
   liveRings = [],
   cinemaGlow = false,
+  ringFlashAt = 0,
   onCountriesLoaded,
   onSelectCountry,
 }: GlobeViewProps) {
@@ -71,6 +74,7 @@ export function GlobeView({
   const features = useCountryFeatures(onCountriesLoaded);
   const [pulsePhase, setPulsePhase] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [ringFlashBoost, setRingFlashBoost] = useState(false);
   const flyTokenRef = useRef(0);
 
   featuresRef.current = features;
@@ -90,6 +94,13 @@ export function GlobeView({
     if (!constellationEnabled) return [];
     return buildConstellationArcs(centroidByIso, year);
   }, [constellationEnabled, centroidByIso, year]);
+
+  useEffect(() => {
+    if (!ringFlashAt || reducedMotion) return;
+    setRingFlashBoost(true);
+    const id = window.setTimeout(() => setRingFlashBoost(false), 900);
+    return () => window.clearTimeout(id);
+  }, [ringFlashAt, reducedMotion]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -164,26 +175,45 @@ export function GlobeView({
           atmosphereColor={
             constellationEnabled
               ? "#a5b4fc"
-              : cinemaGlow
-                ? "#5eead4"
-                : "#7dd3fc"
+              : ringFlashBoost
+                ? "#fcd34d"
+                : cinemaGlow
+                  ? "#5eead4"
+                  : "#7dd3fc"
           }
           atmosphereAltitude={
-            constellationEnabled ? 0.22 : cinemaGlow ? 0.26 : 0.18
+            constellationEnabled
+              ? 0.22
+              : ringFlashBoost
+                ? 0.34
+                : cinemaGlow
+                  ? 0.26
+                  : 0.18
           }
           pointsData={livePoints}
           pointLat="lat"
           pointLng="lng"
           pointColor="color"
-          pointAltitude={0.02}
+          pointAltitude={(d: object) => {
+            const k = (d as GlobeLivePoint).kind;
+            if (k === "iss") return 0.028;
+            if (k === "weather") return 0.018;
+            return 0.022;
+          }}
           pointRadius="radius"
           ringsData={liveRings}
           ringLat="lat"
           ringLng="lng"
-          ringColor="color"
+          ringColor={(d: object) => (d as GlobeLiveRing).color}
           ringMaxRadius="maxRadius"
-          ringPropagationSpeed={2.2}
-          ringRepeatPeriod={1400}
+          ringPropagationSpeed={(d: object) => {
+            const op = (d as GlobeLiveRing).opacity ?? 0.6;
+            return 1.6 + op * 1.4;
+          }}
+          ringRepeatPeriod={(d: object) => {
+            const op = (d as GlobeLiveRing).opacity ?? 0.6;
+            return 1100 + Math.round((1 - op) * 600);
+          }}
           polygonsData={polygonsData}
           polygonCapColor={(d) => {
             const iso = resolveIsoA3(

@@ -49,4 +49,6 @@ export type GlobeLiveRing = {
   lng: number;
   color: string;
   maxRadius: number;
+  /** 0–1 ring stroke opacity (quake decay). */
+  opacity?: number;
 };
