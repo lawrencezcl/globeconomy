@@ -1,10 +1,11 @@
 # GlobeConomy 产品需求规格（深度版）
 
-> **版本：v2.0** · 2026-11-30（Asia/Shanghai）  
+> **版本：v2.1** · 2026-11-30（Asia/Shanghai）  
 > **品牌 / 域名：** GlobeConomy · [globeconomy.world](https://globeconomy.world)  
-> **状态：** 深度需求升级（废止「薄 MVP = 地球点一下看四个数」作为产品终点）  
+> **状态：** 深度需求升级（废止「薄 MVP = 地球点一下看四个数」作为产品终点）；三项专项调研已挂接  
+
 > **硬性约束：** 多语言 P0（zh/en）；会员后期必建；部署 Cloudflare Workers + GitHub  
-> **关联：** [`I18N.md`](./I18N.md) · [`MEMBERSHIP.md`](./MEMBERSHIP.md) · [`DEPLOYMENT.md`](./DEPLOYMENT.md)
+> **关联：** [`I18N.md`](./I18N.md) · [`MEMBERSHIP.md`](./MEMBERSHIP.md) · [`DEPLOYMENT.md`](./DEPLOYMENT.md) · [`UX-INTERACTION.md`](./UX-INTERACTION.md) · [`research/`](./research/)
 
 ---
 
@@ -75,7 +76,13 @@
 | **Numbeo / Expatistan** | 篮子拆分、双城对比、可靠性提示 | 官方层先做深；城市层进会员 |
 | **Trading Economics** | 高频、警报、终端密度 | **不做**密仪表盘；保持地理沉浸 |
 
-专项深研产出将并入 `docs/research/`（多 Agent 并行中）。
+专项深研已交付（详见 [`research/README.md`](./research/README.md)）：
+
+| 文档 | 内容 |
+|------|------|
+| [`research/COMPETITORS.md`](./research/COMPETITORS.md) | 竞品深度体验：时间/分解/口径/带走/情景五类深度 + P0-01～20 |
+| [`research/DATA_TREE.md`](./research/DATA_TREE.md) | 国家指标树、COL 半深度、时间/vintage、ETL、M1.5/M2 |
+| [`UX-INTERACTION.md`](./UX-INTERACTION.md) | Explore/Analyze 界面模块与交互流到可实现粒度 |
 
 ---
 
@@ -214,7 +221,7 @@
 
 ### 4.3 完整库（M2，80+）
 
-在 P0 之上扩展：贸易、FDI、储备、广义货币、贫困与人类发展（HDI）、收入不平等（若许可）、更多 ICP 45 个支出标题、行业增加值结构等。详见后续 `docs/research/DATA_TREE.md`。
+在 P0 之上扩展：贸易、FDI、储备、广义货币、贫困与人类发展（HDI）、收入不平等（若许可）、更多 ICP 45 个支出标题、行业增加值结构等。完整树与 ETL 见 [`research/DATA_TREE.md`](./research/DATA_TREE.md)。
 
 ### 4.4 时间与修订
 
@@ -351,13 +358,16 @@
 |------|------|
 | v1.0–v1.1 | 初研、双语、会员、域名、薄 MVP |
 | **v2.0** | **明确薄 MVP 不足；升级为国家工作台 + 时间/ICP 结构/对比工作室/榜单/Insights 的深度规格** |
+| v2.1 | 挂接三项专项调研：`COMPETITORS` / `DATA_TREE` / `UX-INTERACTION`；竞品 P0 与 D-01～D-18 交叉对齐 |
 
 ---
 
 ## 12. 下一步工程（按本规格）
 
-1. 将侧栏降级为 Preview，落地 `/c/[iso]` 工作台骨架  
-2. 扩展 ETL：WEO 预测 + ICP 分类 PLI  
+> 实现顺序对齐竞品调研波次：**可信 → 停得住 → 比得深 → 带得走**（见 `research/COMPETITORS.md` §5）。界面粒度见 `UX-INTERACTION.md`。
+
+1. 将侧栏降级为 Preview，落地 `/c/[iso]` 工作台骨架（UX §2–3）  
+2. 扩展 ETL：WEO 预测 + ICP 分类 PLI（`DATA_TREE` M1.5）  
 3. Series / Prices tabs + 分位计算  
 4. Rankings + 6 Insights  
 5. Compare Studio 重做  
