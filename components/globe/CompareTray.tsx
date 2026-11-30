@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getMockEconomy } from "@/lib/mock-economy";
+import { getCountryEconomy } from "@/lib/economy";
 import { entitlements, anonymousContext } from "@/lib/entitlements";
 import type { CountrySummary } from "@/lib/countries";
 import type { ChoroplethMetric } from "@/lib/choropleth";
@@ -70,7 +70,7 @@ export function CompareTray({
               ? summary.nameZh
               : summary.nameEn
             : iso;
-          const economy = getMockEconomy(iso);
+          const economy = getCountryEconomy(iso);
           const value = metricValue(economy, metric);
 
           return (

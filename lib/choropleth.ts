@@ -1,4 +1,5 @@
-import { getMockEconomy, type CountryEconomy } from "@/lib/mock-economy";
+import { getCountryEconomy } from "@/lib/economy";
+import type { CountryEconomy } from "@/lib/mock-economy";
 
 /** Choropleth metrics available in the MVP. */
 export type ChoroplethMetric =
@@ -73,7 +74,7 @@ export function colorForMetric(
     return "rgba(52, 211, 153, 0.55)";
   }
 
-  const economy = getMockEconomy(isoA3);
+  const economy = getCountryEconomy(isoA3);
   const value = metricValue(economy, metric);
   const [lo, hi] = DOMAIN[metric];
   const t = (value - lo) / (hi - lo);

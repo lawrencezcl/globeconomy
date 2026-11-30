@@ -43,8 +43,9 @@ npm start
 
 - next-intl 双语路由与语言切换（`GlobeConomy` / `globeconomy.world` 品牌文案）
 - react-globe.gl 地球点选 + 搜索 + 国家详情面板
-- Mock 指标 choropleth（人均 GDP / 价格水平 / GDP 总量 / CPI）与图例切换
+- Choropleth（人均 GDP / 价格水平 / GDP 总量 / CPI）与图例切换
 - 最多 3 国对比（Free 额度，`lib/entitlements.ts` → `entitlements.compare`）
+- 国家指标优先读 `data/economy.json`（WDI 快照），缺失时回退 mock
 - 会员门控占位（城市 COL、导出等后期能力）
 
-真实 WDI/ICP 数据与 vinext 生产配置将在后续迭代接入。请勿将任何 API key 写入仓库。
+刷新 WDI 快照：`npm run data:fetch`（无需 API key）。vinext 生产配置由部署流程负责。请勿将任何 API key 写入仓库。
