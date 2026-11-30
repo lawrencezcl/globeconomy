@@ -15,6 +15,12 @@
     "loading": "Pulling Open-Meteo, Frankfurter, USGS, BBC…",
     "loadError": "Could not refresh live chips—showing radar only.",
     "chipWeather": "Capital weather",
+    "wmoClear": "Clear",
+    "wmoCloudy": "Cloudy",
+    "wmoRain": "Rain",
+    "wmoSnow": "Snow",
+    "wmoFog": "Fog",
+    "wmoUnknown": "—",
     "chipFx": "FX ({currency})",
     "fxUnavailable": "No currency map",
     "fxUnavailableHonesty": "ISO→currency not in our hardcoded table—FX chip skipped honestly.",
@@ -99,6 +105,14 @@
     "tab_living": "Living",
     "shortcutHint": "Press L to open · Live Ops button opens Ops tab",
     "focusLive": "Focus live (Command Center)"
+  },
+  "dimensions": {
+    "aria": "Live multi-dimension pulse",
+    "equities": "Equities Δ",
+    "fx": "FX",
+    "quakes": "Quakes",
+    "iss": "ISS lat",
+    "honesty": "Open refs · delayed · not advice"
   },
   "markets": {
     "honesty": "Open reference feeds: Yahoo chart meta for indices/yields, Frankfurter for FX, public RSS for headlines. Not a licensed terminal.",

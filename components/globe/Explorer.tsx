@@ -55,6 +55,8 @@ import { LiveTicker } from "@/components/live/LiveTicker";
 import { PulseToasts } from "@/components/live/PulseToasts";
 import { LiveLayersBar } from "@/components/live/LiveLayersBar";
 import { CinemaAtmosphere } from "@/components/live/CinemaAtmosphere";
+import { DimensionPulseStrip } from "@/components/live/DimensionPulseStrip";
+import { isoToMarketRegion } from "@/lib/markets/regions";
 import { ImpactFlash } from "@/components/live/ImpactFlash";
 import { useGlobeLiveData } from "@/components/live/useGlobeLiveData";
 import {
@@ -353,7 +355,10 @@ function ExplorerView() {
         liveLayers.cinema && "explorer-cinema-mode",
       )}
     >
-      <CinemaAtmosphere active={liveLayers.cinema} scanlines={liveLayers.cinema} />
+      <CinemaAtmosphere
+        mode={liveLayers.cinema ? "cinema" : "ambient"}
+        scanlines={liveLayers.cinema}
+      />
       <ImpactFlash
         quakeSignal={liveLayers.quakes ? latestQuakeSignal : null}
         liveOpsOpen={liveOpsOpen}
@@ -515,7 +520,10 @@ function ExplorerView() {
         onTabChange={setCommandCenterTab}
         isoA3={selectedIsoA3}
         countryName={selectedName}
+        marketsRegion={isoToMarketRegion(selectedIsoA3)}
       />
+
+      <DimensionPulseStrip enabled={!commandCenterOpen} />
 
       {mode === "analyze" && !selectedIsoA3 && (
         <p className="pointer-events-none absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-md border border-amber-500/30 bg-amber-950/60 px-3 py-2 text-xs text-amber-100">

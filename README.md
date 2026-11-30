@@ -53,7 +53,8 @@ URL 状态：`?metric=&year=&compare=`
 - **Demo live pulse** SSE ticker（`/api/pulse`）+ 国家高亮
 - **World Heartbeat** 模式；点品牌名 5 次解锁 **Constellation** 弧线彩蛋
 - **Live Ops**：Frankfurter FX · USGS 地震 · Open-Meteo · BBC 新闻 · ISS（`/api/live`）
-- **Markets（财经）**：各地区股市 / 汇市 / 债市收益率（`/api/markets` + SSE）· 分区财经 RSS 与示意宏观日历（`/api/finance-news`）· 指挥中心「财经」页
+- **Markets（财经）**：各地区股市 / 汇市 / 债市收益率（`/api/markets` + SSE，含 sparkline）· 分区财经 RSS 与示意宏观日历（`/api/finance-news`）· 指挥中心「财经」页
+- **沉浸多维**：常驻 ambient 大气层 + Cinema 增强；底部 Dimension Pulse（股指/汇/债/震/ISS）；选中国家自动对齐财经区域
 - **Cinema 层**：地震/天气/ISS 地球点位 + NASA GIBS 卫星 + 城市摄像头舱
 - **Living now**：生活水平雷达 + 首都天气/汇率/震区/新闻切片
 - 数据：`data/deep.json`（WDI 2000–2025 序列，218 国）

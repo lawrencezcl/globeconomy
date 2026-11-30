@@ -15,6 +15,12 @@
     "loading": "正在拉取 Open-Meteo、Frankfurter、USGS、BBC…",
     "loadError": "实时卡片刷新失败—仅显示雷达。",
     "chipWeather": "首都天气",
+    "wmoClear": "晴",
+    "wmoCloudy": "多云",
+    "wmoRain": "雨",
+    "wmoSnow": "雪",
+    "wmoFog": "雾",
+    "wmoUnknown": "—",
     "chipFx": "汇率（{currency}）",
     "fxUnavailable": "无货币映射",
     "fxUnavailableHonesty": "ISO→货币不在硬编码表内—诚实跳过 FX。",
@@ -99,6 +105,14 @@
     "tab_living": "生活",
     "shortcutHint": "按 L 打开 · Live Ops 按钮进入实况页",
     "focusLive": "聚焦实况（指挥中心）"
+  },
+  "dimensions": {
+    "aria": "多维实时脉搏",
+    "equities": "股指 Δ",
+    "fx": "外汇",
+    "quakes": "地震",
+    "iss": "空间站纬度",
+    "honesty": "开放参考 · 延迟 · 非投资建议"
   },
   "markets": {
     "honesty": "开放参考源：股指/美债收益率来自 Yahoo 图表元数据，汇市来自 Frankfurter，新闻来自公开 RSS。非持牌终端行情。",

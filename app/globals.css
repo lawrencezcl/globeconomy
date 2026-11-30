@@ -253,6 +253,58 @@ body::after {
   animation: cinema-aurora 22s ease-in-out infinite alternate;
 }
 
+/* Always-on ambient immersion (weaker than cinema) */
+.ambient-aurora {
+  opacity: 0.55;
+  background:
+    radial-gradient(ellipse 90% 55% at 18% -10%, rgba(56, 189, 248, 0.1), transparent 55%),
+    radial-gradient(ellipse 70% 45% at 88% 8%, rgba(14, 165, 233, 0.07), transparent 50%),
+    radial-gradient(ellipse 65% 40% at 50% 110%, rgba(15, 23, 42, 0.55), transparent 48%);
+  animation: cinema-aurora 32s ease-in-out infinite alternate;
+}
+
+.ambient-particle-dust {
+  opacity: 0.28;
+  background-image:
+    radial-gradient(1px 1px at 8% 18%, rgba(186, 230, 253, 0.5), transparent),
+    radial-gradient(1px 1px at 18% 30%, rgba(125, 211, 252, 0.35), transparent),
+    radial-gradient(1px 1px at 32% 42%, rgba(125, 211, 252, 0.3), transparent),
+    radial-gradient(1px 1px at 61% 14%, rgba(165, 243, 252, 0.38), transparent),
+    radial-gradient(1px 1px at 72% 24%, rgba(56, 189, 248, 0.28), transparent),
+    radial-gradient(1.5px 1.5px at 74% 58%, rgba(56, 189, 248, 0.28), transparent),
+    radial-gradient(1px 1px at 42% 78%, rgba(148, 163, 184, 0.25), transparent),
+    radial-gradient(1px 1px at 86% 68%, rgba(14, 165, 233, 0.22), transparent),
+    radial-gradient(1px 1px at 19% 72%, rgba(186, 230, 253, 0.28), transparent);
+  background-size: 100% 100%;
+  animation: ambient-star-drift 48s linear infinite;
+}
+
+.ambient-vignette {
+  background:
+    radial-gradient(ellipse 100% 80% at 50% 50%, transparent 42%, rgba(3, 7, 18, 0.5) 100%),
+    radial-gradient(ellipse 70% 50% at 18% 8%, rgba(56, 189, 248, 0.05), transparent 55%);
+  opacity: 0.85;
+}
+
+.command-center-immerse {
+  box-shadow:
+    0 0 40px rgba(14, 165, 233, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.dimension-pulse-strip {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-aurora,
+  .ambient-particle-dust {
+    animation: none;
+  }
+}
+
 .explorer-cinema-mode .cinema-aurora-boost {
   opacity: 1;
 }
@@ -303,6 +355,96 @@ body::after {
     rgba(14, 165, 233, 0.35) 2px,
     rgba(14, 165, 233, 0.35) 3px
   );
+}
+
+@keyframes ambient-star-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.34;
+  }
+  to {
+    transform: translate3d(0.8%, -1.2%, 0);
+    opacity: 0.26;
+  }
+}
+
+/* Command Center dock — open immersion + sky/cyan edge glow */
+.command-dock-shell {
+  box-shadow:
+    0 0 0 1px rgba(56, 189, 248, 0.12),
+    0 0 32px rgba(14, 165, 233, 0.14),
+    0 16px 48px rgba(0, 0, 0, 0.45);
+}
+
+.command-dock-glass {
+  border-color: rgba(125, 211, 252, 0.18);
+  background: rgba(3, 7, 18, 0.72);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.1),
+    inset 0 0 40px rgba(14, 165, 233, 0.04),
+    0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+.command-dock-tab {
+  position: relative;
+}
+
+.command-dock-tab-indicator {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 2px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(56, 189, 248, 0.95),
+    transparent
+  );
+  transform-origin: center;
+  animation: command-tab-underline 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes command-tab-underline {
+  from {
+    opacity: 0;
+    transform: scaleX(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+/* Live ticker — refined live pulse (sky/cyan, not purple) */
+.live-ticker-bar {
+  box-shadow: 0 -1px 0 rgba(56, 189, 248, 0.12);
+}
+
+.live-ticker-pulse {
+  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
+  animation: live-ticker-pulse 2.2s ease-out infinite;
+}
+
+@keyframes live-ticker-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5);
+    opacity: 1;
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(52, 211, 153, 0);
+    opacity: 0.85;
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+    opacity: 1;
+  }
 }
 
 .holo-frame {
@@ -425,6 +567,14 @@ body::after {
   .cinema-particle-dust {
     animation: none;
     opacity: 0.4;
+  }
+
+  .command-dock-tab-indicator {
+    animation: none;
+  }
+
+  .live-ticker-pulse {
+    animation: none;
   }
 
   .holo-frame::before {

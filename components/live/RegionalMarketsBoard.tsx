@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { LineChart, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HoloFrame } from "@/components/live/HoloFrame";
+import { FlipValue } from "@/components/live/FlipValue";
+import { MiniSpark } from "@/components/live/MiniSpark";
 import { cn } from "@/lib/utils";
 import {
   MARKET_REGIONS,
@@ -13,7 +15,11 @@ import {
 import type { MarketsPayload } from "@/lib/markets/aggregate";
 import type { QuoteSnapshot } from "@/lib/markets/yahoo";
 
-function formatAsOf(iso: string | null, locale: string) {
+function formatAsOf(
+  iso: string | null,
+  locale: string,
+  timeZone?: string | null,
+) {
   if (!iso) return "—";
   const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
   try {
@@ -23,10 +29,44 @@ function formatAsOf(iso: string | null, locale: string) {
       day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
+      timeZoneName: "short",
+      ...(timeZone ? { timeZone } : {}),
     }).format(d);
   } catch {
     return iso;
   }
+}
+
+function sessionTimezone(data: MarketsPayload): string | null {
+  for (const q of [...data.equities, ...data.bonds]) {
+    if (q.timezone) return q.timezone;
+  }
+  return null;
+}
+
+function formatQuotePrice(q: QuoteSnapshot): string {
+  if (q.price == null) return "—";
+  if (q.kind === "yield") return `${q.price.toFixed(3)}%`;
+  if (q.kind === "fx") {
+    const digits = q.price >= 100 ? 2 : 4;
+    return q.price.toFixed(digits);
+  }
+  return q.price.toLocaleString(undefined, {
+    maximumFractionDigits: q.price >= 1000 ? 1 : 2,
+  });
+}
+
+function formatChange(q: QuoteSnapshot): string | null {
+  if (q.kind === "yield" && q.changePts != null) {
+    const bps = q.changePts * 100;
+    const sign = bps > 0 ? "+" : "";
+    return `${sign}${bps.toFixed(1)} bp`;
+  }
+  if (q.changePct != null) {
+    const sign = q.changePct > 0 ? "+" : "";
+    return `${sign}${q.changePct.toFixed(2)}%`;
+  }
+  return null;
 }
 
 function QuoteRow({
@@ -36,9 +76,11 @@ function QuoteRow({
   q: QuoteSnapshot;
   showChange: boolean;
 }) {
-  const up = (q.changePct ?? 0) >= 0;
+  const delta = q.kind === "yield" ? q.changePts : q.changePct;
+  const up = (delta ?? 0) >= 0;
+  const change = showChange ? formatChange(q) : null;
   return (
-    <li className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5">
+    <li className="border-b border-white/6 py-1.5 last:border-0">
       <div className="flex items-baseline justify-between gap-2">
         <span className="truncate text-[11px] text-zinc-300" title={q.name}>
           {q.name}
@@ -49,25 +91,27 @@ function QuoteRow({
           </span>
         ) : null}
       </div>
-      <div className="mt-0.5 flex items-baseline justify-between gap-2 tabular-nums">
+      <div className="mt-0.5 flex items-center justify-between gap-2 tabular-nums">
         <span className="font-medium text-white">
-          {q.price != null
-            ? q.price.toLocaleString(undefined, { maximumFractionDigits: 4 })
-            : "—"}
+          <FlipValue value={formatQuotePrice(q)} />
         </span>
-        {showChange && q.changePct != null ? (
-          <span
-            className={cn(
-              "text-[11px] font-medium",
-              up ? "text-emerald-400" : "text-red-400",
-            )}
-          >
-            {up ? "+" : ""}
-            {q.changePct.toFixed(2)}%
-          </span>
-        ) : showChange ? (
-          <span className="text-[10px] text-zinc-500">—</span>
-        ) : null}
+        <div className="flex items-center gap-1.5">
+          {q.spark && q.spark.length >= 2 ? (
+            <MiniSpark values={q.spark} up={up} />
+          ) : null}
+          {change ? (
+            <span
+              className={cn(
+                "text-[11px] font-medium",
+                up ? "text-emerald-400" : "text-rose-400",
+              )}
+            >
+              {change}
+            </span>
+          ) : showChange ? (
+            <span className="text-[10px] text-zinc-500">—</span>
+          ) : null}
+        </div>
       </div>
     </li>
   );
@@ -104,6 +148,8 @@ type RegionalMarketsBoardProps = {
   onOpenChange: (open: boolean) => void;
   /** When true, render inline (e.g. top of Live Ops) without outer chrome */
   embedded?: boolean;
+  /** Cross-dim focus from selected country */
+  preferredRegion?: MarketRegion;
 };
 
 export function MarketsToggle({
@@ -136,13 +182,21 @@ export function RegionalMarketsBoard({
   open,
   onOpenChange,
   embedded = false,
+  preferredRegion,
 }: RegionalMarketsBoardProps) {
   const locale = useLocale();
   const t = useTranslations("markets");
-  const [tab, setTab] = useState<MarketRegion>("americas");
+  const [tab, setTab] = useState<MarketRegion>(
+    preferredRegion ?? "americas",
+  );
   const [data, setData] = useState<MarketsPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [streamOk, setStreamOk] = useState(false);
+
+  useEffect(() => {
+    if (!preferredRegion) return;
+    setTab(preferredRegion);
+  }, [preferredRegion]);
 
   const regionLabel = useMemo(() => {
     const bundle = MARKET_REGIONS.find((r) => r.id === tab);
@@ -276,7 +330,9 @@ export function RegionalMarketsBoard({
           )}
         >
           <span>
-            {t("asOf")}: {formatAsOf(data.asOf, locale)} · {regionLabel}
+            {t("asOf")}:{" "}
+            {formatAsOf(data.asOf, locale, sessionTimezone(data))} ·{" "}
+            {regionLabel}
           </span>
           {data.anyMock || data.anyStale ? (
             <span className="ml-2 text-amber-300/90">({t("stale")})</span>

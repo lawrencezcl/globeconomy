@@ -2,28 +2,48 @@
 
 import { cn } from "@/lib/utils";
 
+type Mode = "off" | "ambient" | "cinema";
+
 type Props = {
-  active: boolean;
+  /** @deprecated prefer `mode` — kept for call-site compatibility */
+  active?: boolean;
   scanlines?: boolean;
+  mode?: Mode;
 };
 
-export function CinemaAtmosphere({ active, scanlines = false }: Props) {
-  if (!active) return null;
+export function CinemaAtmosphere({
+  active,
+  scanlines = false,
+  mode,
+}: Props) {
+  const resolved: Mode =
+    mode ?? (active ? "cinema" : "ambient");
+
+  if (resolved === "off") return null;
+
+  const cinema = resolved === "cinema";
 
   return (
     <>
       <div
         className={cn(
           "pointer-events-none absolute inset-0 z-[5]",
-          "cinema-aurora-boost",
+          cinema ? "cinema-aurora-boost" : "ambient-aurora",
         )}
         aria-hidden
       />
       <div
-        className="pointer-events-none absolute inset-0 z-[5] cinema-particle-dust"
+        className={cn(
+          "pointer-events-none absolute inset-0 z-[5]",
+          cinema ? "cinema-particle-dust" : "ambient-particle-dust",
+        )}
         aria-hidden
       />
-      {scanlines ? (
+      <div
+        className="pointer-events-none absolute inset-0 z-[5] ambient-vignette"
+        aria-hidden
+      />
+      {cinema && scanlines ? (
         <div
           className="pointer-events-none absolute inset-0 z-[6] cinema-scanlines"
           aria-hidden

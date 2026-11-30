@@ -61,8 +61,11 @@ export function fxToQuotes(
       name: p.name,
       price: rate != null ? Math.round(rate * 10000) / 10000 : null,
       changePct: null,
+      changePts: null,
       currency: p.symbol,
       asOf,
+      kind: "fx" as const,
+      spark: [],
       stale,
       mock: stale && rate == null,
     };

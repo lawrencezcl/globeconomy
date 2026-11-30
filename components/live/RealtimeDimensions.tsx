@@ -13,13 +13,13 @@ type LivingApi = {
   coords: { capital: string; match: string };
 };
 
-function weatherEmoji(code: number | null): string {
+function weatherLabel(code: number | null): string {
   if (code == null) return "—";
-  if (code === 0) return "☀️";
-  if (code <= 3) return "⛅";
-  if (code <= 67) return "🌧";
-  if (code <= 77) return "🌨";
-  return "🌫";
+  if (code === 0) return "Clear";
+  if (code <= 3) return "Cloud";
+  if (code <= 67) return "Rain";
+  if (code <= 77) return "Snow";
+  return "Fog";
 }
 
 export function RealtimeDimensions({ iso }: { iso: string }) {
@@ -66,7 +66,7 @@ export function RealtimeDimensions({ iso }: { iso: string }) {
         data.weather.tempC != null
           ? `${data.weather.tempC.toFixed(1)}°C`
           : "—",
-      sub: `${weatherEmoji(data.weather.weatherCode)} · ${data.coords.capital}`,
+      sub: `${weatherLabel(data.weather.weatherCode)} · ${data.coords.capital}`,
       honesty: data.weather.honesty,
       delay: "0ms",
     });

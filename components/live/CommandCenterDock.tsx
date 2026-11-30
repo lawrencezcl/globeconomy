@@ -11,6 +11,7 @@ import { LivingBoardContent } from "@/components/live/LivingBoard";
 import { RegionalMarketsBoard } from "@/components/live/RegionalMarketsBoard";
 import { FinanceNewsRail } from "@/components/live/FinanceNewsRail";
 import { cn } from "@/lib/utils";
+import type { MarketRegion } from "@/lib/markets/regions";
 
 export type CommandCenterTab = "ops" | "markets" | "cinema" | "living";
 
@@ -21,6 +22,7 @@ export type CommandCenterDockProps = {
   onTabChange: (tab: CommandCenterTab) => void;
   isoA3: string | null;
   countryName: string | null;
+  marketsRegion?: MarketRegion;
 };
 
 const TABS: { id: CommandCenterTab; icon: typeof Radio }[] = [
@@ -62,6 +64,7 @@ export function CommandCenterDock({
   onTabChange,
   isoA3,
   countryName,
+  marketsRegion,
 }: CommandCenterDockProps) {
   const t = useTranslations("commandCenter");
   const [mobile, setMobile] = useState(false);
@@ -79,9 +82,9 @@ export function CommandCenterDock({
   return (
     <div
       className={cn(
-        "pointer-events-auto z-[58] flex flex-col",
+        "pointer-events-auto z-[58] flex flex-col command-dock-shell motion-safe:animate-slide-up",
         mobile
-          ? "fixed inset-x-0 bottom-0 max-h-[45vh] rounded-t-2xl border-t border-white/15"
+          ? "fixed inset-x-0 bottom-0 max-h-[48vh] rounded-t-2xl border-t border-sky-400/20"
           : "absolute bottom-4 right-3 w-[min(100vw-1.5rem,26rem)] sm:right-4 sm:bottom-[6.5rem]",
       )}
       role="region"
@@ -89,15 +92,18 @@ export function CommandCenterDock({
     >
       <div
         className={cn(
-          "glass-panel flex min-h-0 flex-1 flex-col overflow-hidden shadow-2xl shadow-black/50",
+          "glass-panel command-dock-glass flex min-h-0 flex-1 flex-col overflow-hidden shadow-2xl shadow-black/50",
           mobile && "rounded-t-2xl",
         )}
       >
-        <header className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2 py-2">
+        <header className="flex shrink-0 items-center gap-2 border-b border-sky-400/10 px-2 py-2">
           <span className="hidden shrink-0 px-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500 sm:inline">
             {t("title")}
           </span>
-          <div className="flex min-w-0 flex-1 justify-center gap-0.5 sm:justify-start" role="tablist">
+          <div
+            className="flex min-w-0 flex-1 justify-center gap-0.5 sm:justify-start"
+            role="tablist"
+          >
             {TABS.map(({ id, icon: Icon }) => (
               <button
                 key={id}
@@ -105,15 +111,18 @@ export function CommandCenterDock({
                 role="tab"
                 aria-selected={tab === id}
                 className={cn(
-                  "flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors",
+                  "command-dock-tab flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors",
                   tab === id
-                    ? "bg-sky-500/25 text-sky-100"
+                    ? "bg-sky-500/20 text-sky-100"
                     : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200",
                 )}
                 onClick={() => onTabChange(id)}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 <span>{t(`tab_${id}`)}</span>
+                {tab === id ? (
+                  <span className="command-dock-tab-indicator" aria-hidden />
+                ) : null}
               </button>
             ))}
           </div>
@@ -130,12 +139,13 @@ export function CommandCenterDock({
         </header>
 
         <div
+          key={tab}
           className={cn(
-            "min-h-0 flex-1 overflow-y-auto px-3 py-3",
+            "min-h-0 flex-1 overflow-y-auto px-3 py-3 motion-safe:animate-fade-in",
             mobile
-              ? "max-h-[calc(45vh-3.25rem)]"
+              ? "max-h-[calc(48vh-3.25rem)]"
               : tab === "markets"
-                ? "max-h-[min(70dvh,40rem)]"
+                ? "max-h-[min(76dvh,44rem)]"
                 : "max-h-[min(52dvh,28rem)]",
           )}
           role="tabpanel"
@@ -145,13 +155,14 @@ export function CommandCenterDock({
             <LiveOpsPanelContent embedded className="px-0.5" />
           ) : null}
           {tab === "markets" ? (
-            <div className="flex flex-col gap-3 px-0.5">
+            <div className="flex flex-col gap-3 px-0.5 motion-safe:animate-fade-in">
               <RegionalMarketsBoard
                 open={open && tab === "markets"}
                 onOpenChange={(next) => {
                   if (!next) onOpenChange(false);
                 }}
                 embedded
+                preferredRegion={marketsRegion}
               />
               <FinanceNewsRail layout="vertical" />
             </div>
