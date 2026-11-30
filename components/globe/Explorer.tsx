@@ -224,7 +224,7 @@ export function Explorer() {
 
       <TopBar countries={countries} onSelectCountry={(iso) => selectByIso(iso)} />
 
-      <div className="pointer-events-none absolute left-3 top-[4.5rem] z-[55] flex flex-col gap-2 sm:left-4">
+      <div className="pointer-events-none absolute left-3 top-[4.5rem] z-40 flex flex-col gap-2 sm:left-4">
         <div className="pointer-events-auto flex rounded-md border border-white/10 bg-black/50 p-1 backdrop-blur-md">
           {(["explore", "analyze"] as ExploreMode[]).map((m) => (
             <button
@@ -254,29 +254,28 @@ export function Explorer() {
             onPlayingChange={setPlaying}
           />
         </div>
-      </div>
-
-      <div className="pointer-events-none absolute right-3 top-[4.5rem] z-[55] flex flex-col gap-2 sm:right-4">
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="pointer-events-auto gap-1 bg-black/50 backdrop-blur-md"
-          onClick={() => setRankingsOpen(true)}
-        >
-          <BarChart2 className="h-4 w-4" />
-          {tGlobe("rankings")}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="pointer-events-auto gap-1 bg-black/50 backdrop-blur-md"
-          onClick={() => setInsightsOpen(true)}
-        >
-          <Lightbulb className="h-4 w-4" />
-          {tGlobe("insights")}
-        </Button>
+        <div className="pointer-events-auto flex gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="gap-1 bg-black/50 backdrop-blur-md"
+            onClick={() => setRankingsOpen(true)}
+          >
+            <BarChart2 className="h-4 w-4" />
+            {tGlobe("rankings")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="gap-1 bg-black/50 backdrop-blur-md"
+            onClick={() => setInsightsOpen(true)}
+          >
+            <Lightbulb className="h-4 w-4" />
+            {tGlobe("insights")}
+          </Button>
+        </div>
       </div>
 
       {mode === "analyze" && !selectedIsoA3 && (
@@ -315,6 +314,8 @@ export function Explorer() {
         side={panelSide}
         compareIsos={compareIsos}
         onToggleCompare={toggleCompare}
+        year={year}
+        metric={metric}
       />
 
       <Sheet open={rankingsOpen} onOpenChange={setRankingsOpen}>

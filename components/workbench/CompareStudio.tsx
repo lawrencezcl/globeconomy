@@ -134,7 +134,15 @@ export function CompareStudio({ isos, locale }: CompareStudioProps) {
                   {t(`metrics.${metricId}` as "metrics.gdpPerCapitaUsd")}
                 </td>
                 {countries.map((c) => {
-                  const v = getValueAtYear(c.iso3, metricId, year);
+                  const spark = getSeries(c.iso3, metricId).filter(
+                    (p) => !p.isForecast,
+                  );
+                  const exact = getValueAtYear(c.iso3, metricId, year);
+                  const fallback = spark.length
+                    ? [...spark].reverse().find((p) => p.year <= year) ??
+                      spark[spark.length - 1]
+                    : null;
+                  const v = exact ?? fallback?.value ?? null;
                   return (
                     <td
                       key={c.iso3}
@@ -142,11 +150,9 @@ export function CompareStudio({ isos, locale }: CompareStudioProps) {
                     >
                       <div className="flex flex-col gap-1">
                         <span>{v != null ? fmt(v, metricId, loc) : "—"}</span>
-                        <Sparkline
-                          data={getSeries(c.iso3, metricId)}
-                          width={80}
-                          height={24}
-                        />
+                        {spark.length >= 2 ? (
+                          <Sparkline data={spark} width={80} height={24} />
+                        ) : null}
                       </div>
                     </td>
                   );

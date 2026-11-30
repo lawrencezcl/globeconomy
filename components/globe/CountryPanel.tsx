@@ -10,8 +10,16 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
-import { getCountryEconomy } from "@/lib/economy";
-import { getDeepCountry, getWorldPercentile } from "@/lib/deep";
+import {
+  getSeries,
+  getValueAtYear,
+  getWorldPercentile,
+  type MetricId,
+} from "@/lib/deep";
+import {
+  formatMetricValue,
+  type ChoroplethMetric,
+} from "@/lib/choropleth";
 import {
   anonymousContext,
   entitlements,
@@ -25,12 +33,29 @@ type CountryPanelProps = {
   side?: "right" | "bottom";
   compareIsos: string[];
   onToggleCompare: (isoA3: string) => void;
+  year: number;
+  metric: ChoroplethMetric;
 };
 
-function formatNumber(n: number, localeHint = "en") {
-  return new Intl.NumberFormat(localeHint === "zh" ? "zh-CN" : "en-US", {
-    maximumFractionDigits: 1,
-  }).format(n);
+const PREVIEW_METRICS: { id: MetricId; labelKey: string }[] = [
+  { id: "gdpUsd", labelKey: "gdp" },
+  { id: "gdpPerCapitaUsd", labelKey: "gdpPerCapita" },
+  { id: "cpiInflationPct", labelKey: "cpi" },
+  { id: "priceLevel", labelKey: "priceLevel" },
+];
+
+/** Prefer exact year; else nearest earlier observation in series. */
+function valueNearYear(iso: string, metricId: MetricId, year: number): {
+  value: number | null;
+  year: number | null;
+} {
+  const exact = getValueAtYear(iso, metricId, year);
+  if (exact != null) return { value: exact, year };
+  const series = getSeries(iso, metricId).filter((p) => !p.isForecast);
+  if (!series.length) return { value: null, year: null };
+  const earlier = [...series].reverse().find((p) => p.year <= year);
+  const hit = earlier ?? series[series.length - 1];
+  return { value: hit.value, year: hit.year };
 }
 
 export function CountryPanel({
@@ -41,20 +66,24 @@ export function CountryPanel({
   side = "right",
   compareIsos,
   onToggleCompare,
+  year,
+  metric,
 }: CountryPanelProps) {
   const t = useTranslations("panel");
   const locale = useLocale();
-  const economy = isoA3 ? getCountryEconomy(isoA3) : null;
-  const deep = isoA3 ? getDeepCountry(isoA3) : null;
   const ctx = anonymousContext();
   const limit = entitlements.compare.limit(ctx);
   const inCompare = isoA3 ? compareIsos.includes(isoA3) : false;
   const canAdd =
     isoA3 != null &&
     (inCompare || entitlements.compare.canAdd(compareIsos, ctx));
+
+  const focus = isoA3
+    ? valueNearYear(isoA3, metric, year)
+    : { value: null, year: null };
   const pct =
-    isoA3 && deep
-      ? getWorldPercentile(isoA3, "gdpPerCapitaUsd", deep.gdpPerCapitaYear ?? undefined)
+    isoA3 && focus.value != null && focus.year != null
+      ? getWorldPercentile(isoA3, metric, focus.year)
       : null;
 
   return (
@@ -72,33 +101,31 @@ export function CountryPanel({
           </SheetDescription>
         </SheetHeader>
 
-        {economy && isoA3 && (
+        {isoA3 && (
           <div className="space-y-4 px-6 pb-6">
-            <MetricRow
-              label={t("gdp")}
-              value={formatNumber(economy.gdpUsdBn, locale)}
-            />
-            <MetricRow
-              label={t("gdpPerCapita")}
-              value={formatNumber(economy.gdpPerCapitaUsd, locale)}
-            />
-            <MetricRow
-              label={t("cpi")}
-              value={formatNumber(economy.cpiInflationPct, locale)}
-            />
-            <MetricRow
-              label={t("priceLevel")}
-              value={formatNumber(economy.priceLevelIndex, locale)}
-            />
-            <MetricRow label={t("year")} value={String(economy.year)} />
+            {PREVIEW_METRICS.map(({ id, labelKey }) => {
+              const { value, year: y } = valueNearYear(isoA3, id, year);
+              return (
+                <MetricRow
+                  key={id}
+                  label={t(labelKey as "gdp")}
+                  value={
+                    value != null
+                      ? formatMetricValue(id, value, locale)
+                      : "—"
+                  }
+                  yearHint={y != null && y !== year ? String(y) : undefined}
+                  highlight={id === metric}
+                />
+              );
+            })}
+            <MetricRow label={t("year")} value={String(year)} />
 
-            {isoA3 && (
-              <Link href={`/c/${isoA3}`} className="block">
-                <Button type="button" className="w-full" variant="default">
-                  {t("openWorkbench")}
-                </Button>
-              </Link>
-            )}
+            <Link href={`/c/${isoA3}`} className="block">
+              <Button type="button" className="w-full" variant="default">
+                {t("openWorkbench")}
+              </Button>
+            </Link>
 
             <div className="pt-1">
               {inCompare ? (
@@ -138,10 +165,29 @@ export function CountryPanel({
   );
 }
 
-function MetricRow({ label, value }: { label: string; value: string }) {
+function MetricRow({
+  label,
+  value,
+  yearHint,
+  highlight,
+}: {
+  label: string;
+  value: string;
+  yearHint?: string;
+  highlight?: boolean;
+}) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-white/5 pb-3">
-      <span className="text-sm text-zinc-400">{label}</span>
+    <div
+      className={`flex items-baseline justify-between gap-4 border-b border-white/5 pb-3 ${
+        highlight ? "rounded bg-sky-500/10 px-2 -mx-2" : ""
+      }`}
+    >
+      <span className="text-sm text-zinc-400">
+        {label}
+        {yearHint ? (
+          <span className="ml-1 text-[10px] text-zinc-600">({yearHint})</span>
+        ) : null}
+      </span>
       <span className="font-mono text-base text-zinc-50 tabular-nums">
         {value}
       </span>

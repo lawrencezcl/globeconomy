@@ -286,9 +286,15 @@ function KpiGrid({
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {metrics.map((metricId) => {
-        const v = getValueAtYear(iso, metricId, year);
-        const pct = getWorldPercentile(iso, metricId, year);
-        const spark = getSeries(iso, metricId);
+        const spark = getSeries(iso, metricId).filter((p) => !p.isForecast);
+        const exact = getValueAtYear(iso, metricId, year);
+        const fallback = spark.length
+          ? [...spark].reverse().find((p) => p.year <= year) ?? spark[spark.length - 1]
+          : null;
+        const v = exact ?? fallback?.value ?? null;
+        const displayYear = exact != null ? year : fallback?.year ?? year;
+        const pct =
+          v != null ? getWorldPercentile(iso, metricId, displayYear) : null;
         return (
           <div
             key={metricId}
@@ -303,8 +309,10 @@ function KpiGrid({
                 {t("percentile", { value: pct })}
               </span>
             )}
-            <Sparkline data={spark} className="mt-2 opacity-80" />
-            <p className="mt-1 text-[10px] text-zinc-600">{year}</p>
+            {spark.length >= 2 ? (
+              <Sparkline data={spark} className="mt-2 opacity-80" />
+            ) : null}
+            <p className="mt-1 text-[10px] text-zinc-600">{displayYear}</p>
           </div>
         );
       })}

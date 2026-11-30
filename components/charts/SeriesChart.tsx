@@ -27,94 +27,100 @@ export function SeriesChart({
   className,
 }: SeriesChartProps) {
   const gid = useId();
-  const pad = { t: 16, r: 16, b: 36, l: 52 };
+  const dual = lines.filter((l) => l.data.length > 0).length >= 2;
+  const pad = { t: 16, r: dual ? 52 : 16, b: 36, l: 52 };
   const innerW = width - pad.l - pad.r;
   const innerH = height - pad.t - pad.b;
 
-  const { minY, maxY, minX, maxX, paths } = useMemo(() => {
-    const all: SeriesPoint[] = lines.flatMap((l) => l.data);
-    if (all.length === 0) {
+  const layout = useMemo(() => {
+    const active = lines.filter((l) => l.data.length > 0);
+    if (active.length === 0) {
       return {
-        minY: 0,
-        maxY: 1,
         minX: 2000,
         maxX: 2024,
-        paths: [] as { id: string; d: string; forecast: string; color: string }[],
+        left: { min: 0, max: 1 },
+        right: { min: 0, max: 1 },
+        paths: [] as {
+          id: string;
+          d: string;
+          forecast: string;
+          color: string;
+          axis: "left" | "right";
+        }[],
       };
     }
-    const years = all.map((p) => p.year);
-    const vals = all.map((p) => p.value);
+
+    const years = active.flatMap((l) => l.data.map((p) => p.year));
     const minX = Math.min(...years);
     const maxX = Math.max(...years);
-    let minY = Math.min(...vals);
-    let maxY = Math.max(...vals);
-    if (minY === maxY) {
-      minY -= 1;
-      maxY += 1;
-    }
-    const yPad = (maxY - minY) * 0.08;
-    minY -= yPad;
-    maxY += yPad;
 
-    const paths = lines
-      .filter((l) => l.data.length > 0)
-      .map((line) => {
-        const sorted = [...line.data].sort((a, b) => a.year - b.year);
-        const toX = (year: number) =>
-          pad.l + ((year - minX) / (maxX - minX || 1)) * innerW;
-        const toY = (v: number) =>
-          pad.t + innerH - ((v - minY) / (maxY - minY)) * innerH;
+    const rangeOf = (pts: SeriesPoint[]) => {
+      const vals = pts.map((p) => p.value);
+      let min = Math.min(...vals);
+      let max = Math.max(...vals);
+      if (min === max) {
+        min -= 1;
+        max += 1;
+      }
+      const yPad = (max - min) * 0.08;
+      return { min: min - yPad, max: max + yPad };
+    };
 
-        let actual = "";
-        let forecast = "";
-        let inForecast = false;
-        for (let i = 0; i < sorted.length; i++) {
-          const p = sorted[i];
-          const cmd = i === 0 || (!inForecast && p.isForecast) ? "M" : "L";
-          const seg = `${cmd}${toX(p.year)},${toY(p.value)}`;
-          if (p.isForecast) {
-            if (!inForecast) {
-              const prev = sorted[i - 1];
-              if (prev) {
-                forecast += `M${toX(prev.year)},${toY(prev.value)}`;
-              }
-              inForecast = true;
-            }
-            forecast += forecast.endsWith(")") || forecast === "" ? seg.replace(/^M/, "L") : seg;
-            if (forecast.startsWith("M") === false && !forecast.includes("M")) {
-              forecast = "M" + forecast;
-            }
-          } else {
-            actual += (actual ? "L" : "M") + `${toX(p.year)},${toY(p.value)}`;
-            inForecast = false;
-          }
-        }
+    const left = rangeOf(active[0].data);
+    const right = dual ? rangeOf(active[1].data) : left;
 
-        if (!actual && sorted.length) {
-          const splitIdx = sorted.findIndex((p) => p.isForecast);
-          if (splitIdx <= 0) {
-            actual = sorted
-              .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
-              .join("");
-          } else {
-            const actPts = sorted.slice(0, splitIdx);
-            const fcPts = sorted.slice(splitIdx - 1);
-            actual = actPts
-              .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
-              .join("");
-            forecast = fcPts
-              .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
-              .join("");
-          }
-        }
+    const toX = (year: number) =>
+      pad.l + ((year - minX) / (maxX - minX || 1)) * innerW;
 
-        return { id: line.id, d: actual, forecast, color: line.color };
-      });
+    const buildPath = (
+      sorted: SeriesPoint[],
+      scale: { min: number; max: number },
+    ) => {
+      const toY = (v: number) =>
+        pad.t +
+        innerH -
+        ((v - scale.min) / (scale.max - scale.min || 1)) * innerH;
 
-    return { minY, maxY, minX, maxX, paths };
-  }, [lines, innerW, innerH, pad.l, pad.t]);
+      const actPts = sorted.filter((p) => !p.isForecast);
+      const fcStart = sorted.findIndex((p) => p.isForecast);
+      let actual = actPts
+        .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
+        .join("");
+      let forecast = "";
+      if (fcStart >= 0) {
+        const bridge =
+          fcStart > 0 ? [sorted[fcStart - 1], ...sorted.slice(fcStart)] : sorted.slice(fcStart);
+        forecast = bridge
+          .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
+          .join("");
+      }
+      if (!actual && sorted.length) {
+        actual = sorted
+          .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
+          .join("");
+      }
+      return { actual, forecast };
+    };
 
-  const yTicks = 4;
+    const paths = active.map((line, i) => {
+      const axis: "left" | "right" = dual && i === 1 ? "right" : "left";
+      const scale = axis === "right" ? right : left;
+      const sorted = [...line.data].sort((a, b) => a.year - b.year);
+      const { actual, forecast } = buildPath(sorted, scale);
+      return {
+        id: line.id,
+        d: actual,
+        forecast,
+        color: line.color,
+        axis,
+      };
+    });
+
+    return { minX, maxX, left, right, paths };
+  }, [lines, dual, innerW, innerH, pad.l, pad.t]);
+
+  const { minX, maxX, left, right, paths } = layout;
+
   const tickYears = useMemo(() => {
     const span = maxX - minX;
     if (span <= 0) return [minX];
@@ -124,6 +130,8 @@ export function SeriesChart({
     if (out[out.length - 1] !== maxX) out.push(maxX);
     return out;
   }, [minX, maxX]);
+
+  const yTicks = 4;
 
   return (
     <svg
@@ -149,7 +157,8 @@ export function SeriesChart({
       {Array.from({ length: yTicks + 1 }, (_, i) => {
         const t = i / yTicks;
         const y = pad.t + innerH * (1 - t);
-        const v = minY + (maxY - minY) * t;
+        const leftV = left.min + (left.max - left.min) * t;
+        const rightV = right.min + (right.max - right.min) * t;
         return (
           <g key={i}>
             <line
@@ -164,15 +173,26 @@ export function SeriesChart({
               y={y + 4}
               textAnchor="end"
               className="fill-zinc-500 text-[10px]"
+              style={dual ? { fill: lines[0]?.color ?? "#a1a1aa" } : undefined}
             >
-              {formatAxis(v)}
+              {formatAxis(leftV)}
             </text>
+            {dual && (
+              <text
+                x={pad.l + innerW + 8}
+                y={y + 4}
+                textAnchor="start"
+                className="text-[10px]"
+                style={{ fill: lines[1]?.color ?? "#a1a1aa" }}
+              >
+                {formatAxis(rightV)}
+              </text>
+            )}
           </g>
         );
       })}
       {tickYears.map((year) => {
-        const x =
-          pad.l + ((year - minX) / (maxX - minX || 1)) * innerW;
+        const x = pad.l + ((year - minX) / (maxX - minX || 1)) * innerW;
         return (
           <text
             key={year}
@@ -211,14 +231,14 @@ export function SeriesChart({
           )}
         </g>
       ))}
-      {lines.length === 0 && (
+      {dual && (
         <text
           x={width / 2}
-          y={height / 2}
+          y={12}
           textAnchor="middle"
-          className="fill-zinc-500 text-sm"
+          className="fill-zinc-500 text-[9px]"
         >
-          —
+          dual axis
         </text>
       )}
     </svg>
