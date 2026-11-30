@@ -194,10 +194,26 @@ export function LiveOpsPanelContent({
                   <span className="ml-2 font-medium text-white">
                     {s.amount != null ? `$${s.amount.toLocaleString()}` : "—"}
                   </span>
+                  {s.changePct24h != null ? (
+                    <span
+                      className={
+                        s.changePct24h >= 0
+                          ? "ml-2 text-emerald-300/90"
+                          : "ml-2 text-rose-300/90"
+                      }
+                    >
+                      {s.changePct24h >= 0 ? "+" : ""}
+                      {s.changePct24h.toFixed(2)}% 24h
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ul>
-            <p className="mt-1 text-[10px] text-amber-200/75">{t("cryptoNote")}</p>
+            <p className="mt-1 text-[10px] text-amber-200/75">
+              {crypto?.provider
+                ? `${crypto.provider} · ${t("cryptoNote")}`
+                : t("cryptoNote")}
+            </p>
           </section>
           <section>
             <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
@@ -363,6 +379,7 @@ export function LiveOpsPanelContent({
             <ul className="space-y-1.5">
               {(news?.items ?? []).slice(0, 8).map((item) => (
                 <li key={item.link}>
+                  {/^https?:\/\//i.test(item.link) ? (
                   <a
                     href={item.link}
                     target="_blank"
@@ -371,6 +388,11 @@ export function LiveOpsPanelContent({
                   >
                     {item.title}
                   </a>
+                  ) : (
+                    <span className="line-clamp-2 text-sky-100/95">
+                      {item.title}
+                    </span>
+                  )}
                   {item.pubDate ? (
                     <span className="mt-0.5 block text-[10px] text-zinc-500">
                       {item.pubDate}

@@ -7,8 +7,8 @@ import type { MarketRegion } from "@/lib/markets/regions";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const REFRESH_MS = 25_000;
-const KEEPALIVE_MS = 20_000;
+const REFRESH_MS = 45_000;
+const KEEPALIVE_MS = 25_000;
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);

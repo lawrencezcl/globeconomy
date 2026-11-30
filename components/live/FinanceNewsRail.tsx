@@ -86,6 +86,10 @@ export function FinanceNewsRail({ className, layout = "vertical" }: Props) {
     () => (data?.events ?? []).filter((e) => e.kind === "earthquake"),
     [data?.events],
   );
+  const holidayEvents = useMemo(
+    () => (data?.events ?? []).filter((e) => e.kind === "holiday"),
+    [data?.events],
+  );
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
@@ -115,6 +119,19 @@ export function FinanceNewsRail({ className, layout = "vertical" }: Props) {
               ) : null}
             </ul>
           </section>
+
+          {holidayEvents.length ? (
+            <section>
+              <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-violet-200/85">
+                {locale === "zh" ? "公共假日（Nager.Date）" : "Public holidays (Nager.Date)"}
+              </h3>
+              <ul className="flex gap-2 overflow-x-auto pb-1">
+                {holidayEvents.slice(0, 8).map((ev) => (
+                  <EventChip key={ev.id} item={ev} locale={locale} t={t} tick={tick} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           {quakeEvents.length ? (
             <section>
@@ -259,6 +276,7 @@ function RegionBlock({
       <ul className="space-y-1.5">
         {articles.map((a) => (
           <li key={a.link}>
+            {/^https?:\/\//i.test(a.link) ? (
             <a
               href={a.link}
               target="_blank"
@@ -267,6 +285,11 @@ function RegionBlock({
             >
               {a.title}
             </a>
+            ) : (
+              <span className="line-clamp-2 text-[11px] text-sky-100/95">
+                {a.title}
+              </span>
+            )}
             <span className="mt-0.5 block text-[9px] text-zinc-500">
               {a.source}
               {a.pubDate ? ` · ${a.pubDate}` : ""}

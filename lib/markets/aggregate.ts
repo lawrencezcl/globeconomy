@@ -82,7 +82,10 @@ async function buildPayload(bundle: RegionBundle): Promise<MarketsPayload> {
     asOf,
     disclaimerEn: DISCLAIMER_EN,
     disclaimerZh: DISCLAIMER_ZH,
-    sources: ["Yahoo Finance (unofficial)", "Frankfurter.app"],
+    sources: [
+      "Yahoo Finance (unofficial)",
+      fxMeta.provider || "Frankfurter.app",
+    ],
     anyMock: all.some((q) => q.mock),
     anyStale: all.some((q) => q.stale),
   };

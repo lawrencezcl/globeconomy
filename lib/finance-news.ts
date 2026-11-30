@@ -1,5 +1,7 @@
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 import { fetchQuakes } from "@/lib/live-sources";
+import { fetchUpcomingHolidays } from "@/lib/open-apis/nager-holidays";
+import { safeHttpUrl } from "@/lib/safe-url";
 
 export type FinanceRegion = "us" | "eu" | "asia" | "china" | "global";
 
@@ -11,7 +13,7 @@ export type FinanceArticle = {
   region: FinanceRegion;
 };
 
-export type CalendarItemKind = "macro" | "earthquake";
+export type CalendarItemKind = "macro" | "earthquake" | "holiday";
 
 export type CalendarItem = {
   id: string;
@@ -78,13 +80,14 @@ export function parseRssItems(
   const blocks = xml.match(/<item[\s\S]*?<\/item>/gi) ?? [];
   for (const block of blocks) {
     if (items.length >= limit) break;
+    // link sanitized below after parse
     const titleM = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const linkM =
       block.match(/<link[^>]*>([\s\S]*?)<\/link>/i) ??
       block.match(/<link[^>]*href="([^"]+)"/i);
     const dateM = block.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i);
     const title = titleM ? decodeXmlText(titleM[1]) : "";
-    const link = linkM ? decodeXmlText(linkM[1]) : "";
+    const link = safeHttpUrl(linkM ? decodeXmlText(linkM[1]) : "");
     if (!title || !link) continue;
     items.push({
       title,
@@ -401,8 +404,22 @@ export async function fetchFinanceNewsBundle(): Promise<FinanceNewsPayload> {
   }
 
   const macroEvents = buildMacroCalendar(new Date());
-  const quakeEvents = await marketMovingQuakes();
-  const events = [...macroEvents, ...quakeEvents].sort(
+  const [quakeEvents, holidays] = await Promise.all([
+    marketMovingQuakes(),
+    fetchUpcomingHolidays({ daysAhead: 45, limit: 10 }),
+  ]);
+  const holidayEvents: CalendarItem[] = holidays.map((h) => ({
+    id: `holiday-${h.countryCode}-${h.date}-${h.name}`,
+    title: `${h.countryCode} holiday: ${h.name}`,
+    titleZh: `${h.countryCode} 假日：${h.localName || h.name}`,
+    region: "global" as const,
+    estimatedAt: `${h.date}T00:00:00.000Z`,
+    officialUrl: "https://date.nager.at/",
+    kind: "holiday" as const,
+    scheduleGuide: false,
+  }));
+  if (holidays.length) sourcesUsed.push("Nager.Date holidays");
+  const events = [...macroEvents, ...quakeEvents, ...holidayEvents].sort(
     (a, b) =>
       new Date(a.estimatedAt).getTime() - new Date(b.estimatedAt).getTime(),
   );

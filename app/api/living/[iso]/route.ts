@@ -5,13 +5,14 @@ import {
   getCountryRadarProfile,
   getWorldMedianProfile,
 } from "@/lib/living-radar";
+import { fetchFrankfurterRates } from "@/lib/markets/fx";
+import { fetchNews, fetchQuakes } from "@/lib/live-sources";
+import { getCountryMeta } from "@/lib/open-apis/country-meta";
+import { fetchHolidaysForIso3 } from "@/lib/open-apis/nager-holidays";
+import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const BBC_RSS = "https://feeds.bbci.co.uk/news/rss.xml";
-const USGS_BASE =
-  "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson";
 
 type LivingPayload = {
   iso: string;
@@ -22,9 +23,11 @@ type LivingPayload = {
     capital: string;
     match: "exact" | "nearest";
   };
+  meta: Awaited<ReturnType<typeof getCountryMeta>>;
+  holidays: { date: string; name: string; localName: string }[];
   radar: {
     world: ReturnType<typeof getWorldMedianProfile>;
-    country: ReturnType<typeof getCountryRadarProfile>;
+    country: ReturnType<typeof getCountryRadarProfile> | null;
   };
   weather: {
     tempC: number | null;
@@ -34,6 +37,7 @@ type LivingPayload = {
   fx: {
     currency: string;
     usdPerUnit: number | null;
+    provider: string;
     honesty: string;
   } | null;
   quakes: {
@@ -71,65 +75,19 @@ async function fetchWeather(lat: number, lon: number) {
   url.searchParams.set("longitude", String(lon));
   url.searchParams.set("current", "temperature_2m,weather_code");
   url.searchParams.set("timezone", "auto");
-  const res = await fetch(url, { next: { revalidate: 300 } });
-  if (!res.ok) return { tempC: null, weatherCode: null };
-  const json = (await res.json()) as {
-    current?: { temperature_2m?: number; weather_code?: number };
-  };
-  return {
-    tempC: json.current?.temperature_2m ?? null,
-    weatherCode: json.current?.weather_code ?? null,
-  };
-}
-
-async function fetchFx(currency: string) {
-  if (currency === "USD") {
-    return { usdPerUnit: 1, currency: "USD" };
+  try {
+    const res = await fetchWithTimeout(url.toString(), { timeoutMs: 8_000 });
+    if (!res.ok) return { tempC: null, weatherCode: null };
+    const json = (await res.json()) as {
+      current?: { temperature_2m?: number; weather_code?: number };
+    };
+    return {
+      tempC: json.current?.temperature_2m ?? null,
+      weatherCode: json.current?.weather_code ?? null,
+    };
+  } catch {
+    return { tempC: null, weatherCode: null };
   }
-  const url = `https://api.frankfurter.app/latest?from=${currency}&to=USD`;
-  const res = await fetch(url, { next: { revalidate: 3600 } });
-  if (!res.ok) return { usdPerUnit: null, currency };
-  const json = (await res.json()) as { rates?: { USD?: number } };
-  return { usdPerUnit: json.rates?.USD ?? null, currency };
-}
-
-async function fetchQuakeCount(lat: number, lon: number) {
-  const start = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-  const url = new URL(USGS_BASE);
-  url.searchParams.set("starttime", start);
-  url.searchParams.set("minmagnitude", "4");
-  url.searchParams.set("latitude", String(lat));
-  url.searchParams.set("longitude", String(lon));
-  url.searchParams.set("maxradiuskm", "1500");
-  const res = await fetch(url, { next: { revalidate: 600 } });
-  if (!res.ok) return 0;
-  const json = (await res.json()) as {
-    features?: { geometry?: { coordinates?: [number, number] } }[];
-  };
-  const feats = json.features ?? [];
-  return feats.filter((f) => {
-    const coords = f.geometry?.coordinates;
-    if (!coords) return false;
-    const [qlon, qlat] = coords;
-    return haversineKm(lat, lon, qlat, qlon) <= 1500;
-  }).length;
-}
-
-async function fetchBbcMentions(countryEn: string) {
-  const res = await fetch(BBC_RSS, { next: { revalidate: 900 } });
-  if (!res.ok) return { matches: 0, headlines: [] as string[] };
-  const xml = await res.text();
-  const titles: string[] = [];
-  const re = /<title><!\[CDATA\[(.*?)\]\]><\/title>|<title>([^<]+)<\/title>/gi;
-  let m: RegExpExecArray | null;
-  const needle = countryEn.toLowerCase();
-  while ((m = re.exec(xml))) {
-    const t = (m[1] ?? m[2] ?? "").trim();
-    if (!t || t === "BBC News") continue;
-    titles.push(t);
-  }
-  const matched = titles.filter((t) => t.toLowerCase().includes(needle));
-  return { matches: matched.length, headlines: matched.slice(0, 4) };
 }
 
 export async function GET(
@@ -142,26 +100,71 @@ export async function GET(
   const coords = getCapitalCoords(iso);
   const countryName = deep?.name ?? null;
 
-  const [weatherRaw, quakeCount, news] = await Promise.all([
-    fetchWeather(coords.lat, coords.lon),
-    fetchQuakeCount(coords.lat, coords.lon),
-    countryName
-      ? fetchBbcMentions(countryName)
-      : Promise.resolve({ matches: 0, headlines: [] as string[] }),
-  ]);
+  // Reuse shared live caches (news/quakes) instead of downloading full BBC/USGS per request.
+  const [weatherRaw, quakeSnap, newsSnap, meta, holidays, currency] =
+    await Promise.all([
+      fetchWeather(coords.lat, coords.lon),
+      fetchQuakes(),
+      fetchNews(),
+      getCountryMeta(iso),
+      fetchHolidaysForIso3(iso, 45),
+      Promise.resolve(currencyForIso3(iso)),
+    ]);
 
-  const currency = currencyForIso3(iso);
-  const fxRaw = currency ? await fetchFx(currency) : null;
+  let fxRaw: {
+    currency: string;
+    usdPerUnit: number | null;
+    provider: string;
+  } | null = null;
+  if (currency) {
+    if (currency === "USD") {
+      fxRaw = { currency: "USD", usdPerUnit: 1, provider: "anchor" };
+    } else {
+      const rates = await fetchFrankfurterRates([currency]);
+      const perUsd = rates.rates[currency];
+      fxRaw = {
+        currency,
+        usdPerUnit:
+          perUsd != null && perUsd !== 0 ? Math.round((1 / perUsd) * 1e6) / 1e6 : null,
+        provider: rates.provider,
+      };
+    }
+  }
+
+  const quakeCount = (quakeSnap?.features ?? []).filter((q) => {
+    if ((q.mag ?? 0) < 4) return false;
+    return haversineKm(coords.lat, coords.lon, q.lat, q.lng) <= 1500;
+  }).length;
+
+  const needles = [
+    countryName?.toLowerCase(),
+    meta?.nameEn?.toLowerCase(),
+    meta?.nameZh?.toLowerCase(),
+    iso.toLowerCase(),
+  ].filter(Boolean) as string[];
+
+  const matched = (newsSnap?.items ?? [])
+    .map((i) => i.title)
+    .filter((t) => {
+      const lower = t.toLowerCase();
+      return needles.some((n) => n && lower.includes(n));
+    });
 
   const payload: LivingPayload = {
     iso,
-    countryName,
+    countryName: countryName ?? meta?.nameEn ?? null,
     coords: {
       lat: coords.lat,
       lon: coords.lon,
       capital: coords.capital,
       match: coords.match,
     },
+    meta,
+    holidays: holidays.map((h) => ({
+      date: h.date,
+      name: h.name,
+      localName: h.localName,
+    })),
     radar: {
       world: getWorldMedianProfile(),
       country: iso === "WORLD" ? null : getCountryRadarProfile(iso),
@@ -177,27 +180,28 @@ export async function GET(
       ? {
           currency: fxRaw.currency,
           usdPerUnit: fxRaw.usdPerUnit,
+          provider: fxRaw.provider,
           honesty:
             fxRaw.currency === "USD"
               ? "USD anchor—no conversion."
-              : "Frankfurter ECB reference rate; not a live trading quote.",
+              : `${fxRaw.provider} reference rate; not a live trading quote.`,
         }
       : null,
     quakes: {
       count: quakeCount,
       honesty:
-        "USGS M4+ events within 1500 km of capital coords in the last 24h—best-effort radius filter.",
+        "USGS M4+ from shared live cache within 1500 km of capital (last feed window).",
     },
     news: {
-      matches: news.matches,
-      headlines: news.headlines,
+      matches: matched.length,
+      headlines: matched.slice(0, 4),
       honesty:
-        "BBC RSS English headlines substring match on WDI country name—misses aliases & non-English.",
+        "Headlines from shared Live news cache (BBC RSS) — substring match on country names; misses aliases.",
     },
     fetchedAt: new Date().toISOString(),
   };
 
   return Response.json(payload, {
-    headers: { "Cache-Control": "private, max-age=60" },
+    headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" },
   });
 }

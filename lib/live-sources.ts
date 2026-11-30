@@ -20,10 +20,10 @@ export type LiveSourceMeta = {
 export const LIVE_SOURCE_META: LiveSourceMeta[] = [
   {
     id: "fx",
-    labelEn: "USD reference FX (open ECB/Frankfurter feed)",
-    labelZh: "美元参考汇率（Frankfurter 开放数据）",
+    labelEn: "USD reference FX (Frankfurter + Fawaz CDN failover)",
+    labelZh: "美元参考汇率（Frankfurter，Fawaz CDN 备援）",
     live: true,
-    attribution: "Frankfurter.app",
+    attribution: "Frankfurter / fawazahmed0/exchange-api",
   },
   {
     id: "quakes",
@@ -55,10 +55,10 @@ export const LIVE_SOURCE_META: LiveSourceMeta[] = [
   },
   {
     id: "crypto",
-    labelEn: "Coinbase retail spot (BTC/ETH, not trading advice)",
-    labelZh: "Coinbase 零售现货（BTC/ETH，非交易建议）",
+    labelEn: "Crypto spots (CoinGecko + Coinbase fallback)",
+    labelZh: "加密现货（CoinGecko，Coinbase 备援）",
     live: true,
-    attribution: "Coinbase public API",
+    attribution: "CoinGecko / Coinbase",
   },
   {
     id: "airQuality",
@@ -155,11 +155,14 @@ export type CryptoSpot = {
   pair: string;
   amount: number | null;
   currency: string;
+  changePct24h?: number | null;
+  provider?: string;
 };
 
 export type CryptoPulseSnapshot = {
   spots: CryptoSpot[];
   disclaimer: string;
+  provider?: string;
   stale?: boolean;
 };
 
@@ -483,7 +486,14 @@ function parseRssItems(xml: string, limit = 12): NewsItem[] {
     const linkM = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
     const dateM = block.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i);
     const title = titleM ? decodeXmlText(titleM[1]) : "";
-    const link = linkM ? decodeXmlText(linkM[1]) : "";
+    const rawLink = linkM ? decodeXmlText(linkM[1]) : "";
+    let link = "";
+    try {
+      const u = new URL(rawLink.trim());
+      if (u.protocol === "http:" || u.protocol === "https:") link = u.toString();
+    } catch {
+      link = "";
+    }
     if (!title || !link) continue;
     items.push({
       title,
@@ -530,11 +540,11 @@ const ISS_FALLBACK: IssSnapshot = {
 };
 
 const CRYPTO_DISCLAIMER =
-  "Retail spot from Coinbase public API — reference only, not trading advice.";
+  "Spot references from CoinGecko (primary) / Coinbase (fallback) — not trading advice.";
 
 async function fetchCoinbaseSpot(pair: string): Promise<CryptoSpot> {
   const res = await safeFetch(`https://api.coinbase.com/v2/prices/${pair}/spot`);
-  if (!res) return { pair, amount: null, currency: "USD" };
+  if (!res) return { pair, amount: null, currency: "USD", provider: "coinbase" };
   try {
     const body = (await res.json()) as {
       data?: { amount?: string; base?: string; currency?: string };
@@ -546,14 +556,38 @@ async function fetchCoinbaseSpot(pair: string): Promise<CryptoSpot> {
       pair,
       amount: amount != null && Number.isFinite(amount) ? amount : null,
       currency: body.data?.currency ?? "USD",
+      changePct24h: null,
+      provider: "coinbase",
     };
   } catch {
-    return { pair, amount: null, currency: "USD" };
+    return {
+      pair,
+      amount: null,
+      currency: "USD",
+      changePct24h: null,
+      provider: "coinbase",
+    };
   }
 }
 
 export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
   return withCache("crypto", CACHE_TTL_MS.crypto, async () => {
+    const { fetchCoinGeckoMarkets } = await import("@/lib/open-apis/coingecko");
+    const gecko = await fetchCoinGeckoMarkets();
+    if (gecko?.some((s) => s.amount != null)) {
+      return {
+        spots: gecko.map((s) => ({
+          pair: s.pair,
+          amount: s.amount,
+          currency: s.currency,
+          changePct24h: s.changePct24h,
+          provider: "coingecko",
+        })),
+        disclaimer: CRYPTO_DISCLAIMER,
+        provider: "CoinGecko",
+        stale: gecko.every((s) => s.amount == null) || undefined,
+      };
+    }
     const spots = await Promise.all([
       fetchCoinbaseSpot("BTC-USD"),
       fetchCoinbaseSpot("ETH-USD"),
@@ -562,6 +596,7 @@ export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
     return {
       spots,
       disclaimer: CRYPTO_DISCLAIMER,
+      provider: "Coinbase",
       stale: stale || undefined,
     };
   });

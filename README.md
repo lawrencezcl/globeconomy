@@ -16,6 +16,7 @@
 | [`docs/I18N.md`](./docs/I18N.md) | 多语言架构 |
 | [`docs/MEMBERSHIP.md`](./docs/MEMBERSHIP.md) | 会员与收费 |
 | [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) | Cloudflare + GitHub |
+| [`docs/OPEN_API_INTEGRATION_REPORT.md`](./docs/OPEN_API_INTEGRATION_REPORT.md) | GitHub 开放 API 调研与整合 |
 
 > 薄地球原型仅作技术验证。产品主目标是 **Deep MVP**：国家工作台、时间序列、ICP 价格结构、对比工作室、榜单与 Insights。深度轴：**时间 · 分解 · 口径 · 带走 · 情景**。
 

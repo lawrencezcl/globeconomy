@@ -9,9 +9,10 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const ISS_INTERVAL_MS = 3_000;
-const ROTATE_INTERVAL_MS = 6_000;
-const KEEPALIVE_MS = 20_000;
+/** Slowed to cut upstream fan-out under many concurrent SSE clients. */
+const ISS_INTERVAL_MS = 8_000;
+const ROTATE_INTERVAL_MS = 12_000;
+const KEEPALIVE_MS = 25_000;
 
 function sseData(event: LiveStreamEvent): string {
   return `data: ${JSON.stringify(event)}\n\n`;
