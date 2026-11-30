@@ -17,6 +17,7 @@ import {
   useCommandCenterShortcut,
   type CommandCenterTab,
 } from "@/components/live/CommandCenterDock";
+import { MarketsToggle } from "@/components/live/RegionalMarketsBoard";
 import { TopBar } from "@/components/globe/TopBar";
 import { CountryPanel } from "@/components/globe/CountryPanel";
 import { MetricSwitcher } from "@/components/globe/MetricSwitcher";
@@ -493,6 +494,10 @@ function ExplorerView() {
             <Lightbulb className="h-4 w-4" />
             {tGlobe("insights")}
           </Button>
+          <MarketsToggle
+            active={commandCenterOpen && commandCenterTab === "markets"}
+            onClick={() => openCommandCenter("markets")}
+          />
           <LiveOpsToggle
             active={commandCenterOpen && commandCenterTab === "ops"}
             onClick={toggleCommandCenterOps}

@@ -8,7 +8,7 @@ import { LiveOpsPanelContent } from "@/components/live/LiveOpsPanel";
 import { EarthCameraBay } from "@/components/live/EarthCameraBay";
 import { LivingPowerStrip } from "@/components/live/LivingPowerStrip";
 import { LivingBoardContent } from "@/components/live/LivingBoard";
-import { MarketsBoardContent } from "@/components/live/MarketsBoard";
+import { RegionalMarketsBoard } from "@/components/live/RegionalMarketsBoard";
 import { cn } from "@/lib/utils";
 
 export type CommandCenterTab = "ops" | "markets" | "cinema" | "living";
@@ -140,9 +140,12 @@ export function CommandCenterDock({
             <LiveOpsPanelContent embedded className="px-0.5" />
           ) : null}
           {tab === "markets" ? (
-            <MarketsBoardContent
-              enabled={open && tab === "markets"}
-              className="px-0.5"
+            <RegionalMarketsBoard
+              open={open && tab === "markets"}
+              onOpenChange={(next) => {
+                if (!next) onOpenChange(false);
+              }}
+              embedded
             />
           ) : null}
           {tab === "cinema" ? (
