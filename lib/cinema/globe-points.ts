@@ -17,6 +17,7 @@ function tempToColor(tempC: number): string {
 export function buildGlobeLiveLayers(opts: {
   quakes: QuakePoint[];
   iss: IssPosition | null;
+  issTrail?: IssPosition[];
   weather: WeatherCapitalPoint[];
   showQuakes: boolean;
   showWeather: boolean;
@@ -49,15 +50,32 @@ export function buildGlobeLiveLayers(opts: {
     }
   }
 
-  if (opts.showIss && opts.iss) {
-    points.push({
-      id: "iss",
-      lat: opts.iss.lat,
-      lng: opts.iss.lng,
-      kind: "iss",
-      color: "rgba(255, 255, 255, 0.98)",
-      radius: 0.55,
-    });
+  if (opts.showIss) {
+    const trail = opts.issTrail ?? [];
+    const n = trail.length;
+    for (let i = 0; i < n; i++) {
+      const p = trail[i];
+      if (opts.iss && p.lat === opts.iss.lat && p.lng === opts.iss.lng) continue;
+      const t = (i + 1) / (n + 1);
+      points.push({
+        id: `iss-trail-${i}`,
+        lat: p.lat,
+        lng: p.lng,
+        kind: "iss",
+        color: `rgba(186, 230, 253, ${0.12 + t * 0.45})`,
+        radius: 0.2 + t * 0.22,
+      });
+    }
+    if (opts.iss) {
+      points.push({
+        id: "iss",
+        lat: opts.iss.lat,
+        lng: opts.iss.lng,
+        kind: "iss",
+        color: "rgba(255, 255, 255, 0.98)",
+        radius: 0.55,
+      });
+    }
   }
 
   if (opts.showWeather) {

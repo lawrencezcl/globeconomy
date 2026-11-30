@@ -169,7 +169,7 @@ async function safeFetch(
   url: string,
   init?: RequestInit & { timeoutMs?: number },
 ): Promise<Response | null> {
-  const timeoutMs = init?.timeoutMs ?? 12_000;
+  const timeoutMs = init?.timeoutMs ?? 8_000;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -289,7 +289,7 @@ export async function fetchWeather(): Promise<WeatherSnapshot | null> {
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}` +
       `&current=temperature_2m,wind_speed_10m,weather_code&timezone=auto`;
-    const res = await safeFetch(url, { timeoutMs: 15_000 });
+    const res = await safeFetch(url, { timeoutMs: 8_000 });
     if (!res) {
       return {
         capitals: WORLD_CAPITALS.map((c) => ({

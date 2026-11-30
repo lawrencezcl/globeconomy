@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { WEATHER_CAPITALS } from "@/lib/cinema/capitals";
+import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
+
+const CACHE = "public, s-maxage=300, stale-while-revalidate=600";
 
 export const dynamic = "force-dynamic";
 
@@ -9,9 +12,12 @@ export async function GET() {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m&timezone=auto`;
 
   try {
-    const res = await fetch(url, { next: { revalidate: 600 } });
+    const res = await fetchWithTimeout(url, { next: { revalidate: 600 } });
     if (!res.ok) {
-      return NextResponse.json({ capitals: fallbackCapitals() });
+      return NextResponse.json(
+        { capitals: fallbackCapitals() },
+        { headers: { "Cache-Control": CACHE } },
+      );
     }
     const data = (await res.json()) as
       | { current?: { temperature_2m?: number } }
@@ -32,9 +38,15 @@ export async function GET() {
       tempC: temps[i] ?? 15,
     }));
 
-    return NextResponse.json({ capitals, source: "Open-Meteo" });
+    return NextResponse.json(
+      { capitals, source: "Open-Meteo" },
+      { headers: { "Cache-Control": CACHE } },
+    );
   } catch {
-    return NextResponse.json({ capitals: fallbackCapitals() });
+    return NextResponse.json(
+      { capitals: fallbackCapitals() },
+      { headers: { "Cache-Control": "public, s-maxage=60" } },
+    );
   }
 }
 

@@ -85,6 +85,7 @@ export function EarthCameraBay({ isoA3, className }: Props) {
               alt={t("satelliteAlt")}
               className="h-full w-full object-cover"
               loading="lazy"
+              decoding="async"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = "none";
               }}

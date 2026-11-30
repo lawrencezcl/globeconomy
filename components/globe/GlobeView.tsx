@@ -116,22 +116,8 @@ export function GlobeView({
   }, [heartbeatEnabled, reducedMotion, year]);
 
   const polygonsData = useMemo(
-    () =>
-      features.map((f) => ({
-        ...f,
-        __paint: `${metric}:${year ?? ""}:${selectedIsoA3}:${pulseHighlightIso}:${compareIsos.join(",")}:${heartbeatEnabled}:${Math.floor(pulsePhase * 10)}:${constellationEnabled}`,
-      })),
-    [
-      features,
-      metric,
-      year,
-      selectedIsoA3,
-      pulseHighlightIso,
-      compareIsos,
-      heartbeatEnabled,
-      pulsePhase,
-      constellationEnabled,
-    ],
+    () => features,
+    [features],
   );
 
   useEffect(() => {

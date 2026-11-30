@@ -112,7 +112,7 @@ function ExplorerView() {
     setLiveLayers((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
-  const { quakes, iss, weather } = useGlobeLiveData({
+  const { quakes, iss, issTrail, weather } = useGlobeLiveData({
     quakes: liveLayers.quakes,
     weather: liveLayers.weather,
     iss: liveLayers.iss,
@@ -123,12 +123,21 @@ function ExplorerView() {
       buildGlobeLiveLayers({
         quakes,
         iss,
+        issTrail,
         weather,
         showQuakes: liveLayers.quakes,
         showWeather: liveLayers.weather,
         showIss: liveLayers.iss,
       }),
-    [quakes, iss, weather, liveLayers.quakes, liveLayers.weather, liveLayers.iss],
+    [
+      quakes,
+      iss,
+      issTrail,
+      weather,
+      liveLayers.quakes,
+      liveLayers.weather,
+      liveLayers.iss,
+    ],
   );
 
   const toggleCommand = useCallback(

@@ -59,6 +59,10 @@ URL 状态：`?metric=&year=&compare=`
 
 刷新深数据：`npm run data:deep`（无需 API key）。请勿将任何 API key 写入仓库。
 
+## Performance notes
+
+- Live globe layers throttle React updates (≈1 Hz for ISS trail / quakes), Cinema embeds lazy-mount until the tab is visible, and `/api/live` + `/api/cinema/*` use short CDN `Cache-Control` with **8s** upstream `AbortSignal` timeouts so one slow feed cannot block the bundle.
+
 ## 生产部署（摘要）
 
 1. 将仓库放到 **GitHub**  
