@@ -36,18 +36,18 @@ export function TopBar({ countries, onSelectCountry }: TopBarProps) {
   }
 
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-3 p-3 sm:p-4">
-      <div className="pointer-events-auto rounded-md bg-black/45 px-3 py-2 backdrop-blur-md border border-white/10">
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-between gap-3 p-3 sm:p-4">
+      <div className="pointer-events-auto glass-panel px-3.5 py-2.5">
         <p className="text-sm font-semibold tracking-wide text-zinc-50">
           {brand("name")}
         </p>
-        <p className="text-[10px] tracking-wide text-sky-300/80">
+        <p className="text-[10px] tracking-[0.12em] text-sky-300/85">
           {brand("tagline")}
         </p>
       </div>
 
       <div className="pointer-events-auto relative w-full max-w-sm">
-        <div className="relative">
+        <div className="relative glass-panel-subtle">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <Input
             value={query}
@@ -61,13 +61,13 @@ export function TopBar({ countries, onSelectCountry }: TopBarProps) {
               window.setTimeout(() => setOpen(false), 120);
             }}
             placeholder={t("searchPlaceholder")}
-            className="pl-9 bg-black/55 backdrop-blur-md"
+            className="border-0 bg-transparent pl-9 shadow-none focus-visible:ring-0"
             aria-autocomplete="list"
             aria-expanded={open}
           />
         </div>
         {open && query.trim() && (
-          <ul className="absolute mt-1 max-h-64 w-full overflow-auto rounded-md border border-white/10 bg-zinc-950/95 py-1 shadow-lg backdrop-blur-md">
+          <ul className="glass-panel absolute mt-1.5 max-h-64 w-full overflow-auto py-1">
             {results.length === 0 ? (
               <li className="px-3 py-2 text-sm text-zinc-500">
                 {t("noResults")}
@@ -98,7 +98,7 @@ export function TopBar({ countries, onSelectCountry }: TopBarProps) {
         )}
       </div>
 
-      <div className="pointer-events-auto flex items-center gap-1 rounded-md border border-white/10 bg-black/45 p-1 backdrop-blur-md">
+      <div className="pointer-events-auto glass-panel-subtle flex items-center gap-0.5 p-1">
         {routing.locales.map((loc) => (
           <Button
             key={loc}

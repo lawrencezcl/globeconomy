@@ -8,6 +8,24 @@
     "tagline": "globeconomy.world",
     "domain": "globeconomy.world"
   },
+  "command": {
+    "title": "命令面板",
+    "placeholder": "搜索国家、指标、洞察与页面…",
+    "noResults": "无匹配 — 试试国家名或指标",
+    "hintNav": "↑↓ 选择 · Enter 打开",
+    "hintShortcut": "⌘K / Ctrl+K",
+    "groupCountries": "国家",
+    "groupMetrics": "地图指标",
+    "groupInsights": "洞察镜头",
+    "groupRoutes": "前往",
+    "goExplore": "地球探索",
+    "goCompare": "对比工作室",
+    "openRankings": "打开榜单",
+    "openInsights": "打开洞察",
+    "openWorkbench": "国家工作台（{iso}）",
+    "current": "当前",
+    "hudSelected": "已选"
+  },
   "nav": {
     "searchPlaceholder": "搜索国家…",
     "langZh": "中文",

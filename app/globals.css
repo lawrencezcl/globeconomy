@@ -6,6 +6,8 @@
   --panel: #09090b;
   --accent: #0ea5e9;
   --muted: #71717a;
+  --glass-bg: rgba(3, 7, 18, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.12);
 }
 
 @theme inline {
@@ -31,7 +33,7 @@ body {
   font-family: var(--font-dm-sans), "Segoe UI", sans-serif;
 }
 
-/* Subtle starfield atmosphere behind the WebGL canvas */
+/* Subtle aurora atmosphere — sky/slate only, no purple */
 body::before {
   content: "";
   position: fixed;
@@ -39,7 +41,182 @@ body::before {
   pointer-events: none;
   z-index: -1;
   background:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(14, 165, 233, 0.12), transparent 55%),
-    radial-gradient(ellipse 60% 40% at 80% 100%, rgba(15, 23, 42, 0.9), transparent 50%),
+    radial-gradient(ellipse 85% 55% at 20% -15%, rgba(56, 189, 248, 0.14), transparent 58%),
+    radial-gradient(ellipse 70% 45% at 85% 10%, rgba(14, 165, 233, 0.08), transparent 52%),
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(15, 23, 42, 0.95), transparent 48%),
     #030712;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.35;
+  background: linear-gradient(
+    125deg,
+    transparent 40%,
+    rgba(14, 165, 233, 0.03) 50%,
+    transparent 60%
+  );
+  animation: aurora-shift 18s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after {
+    animation: none;
+  }
+}
+
+@keyframes aurora-shift {
+  from {
+    transform: translateX(-4%) skewY(-2deg);
+  }
+  to {
+    transform: translateX(4%) skewY(2deg);
+  }
+}
+
+.aurora-orb {
+  background:
+    radial-gradient(circle at 30% 40%, rgba(56, 189, 248, 0.12), transparent 45%),
+    radial-gradient(circle at 70% 60%, rgba(14, 165, 233, 0.1), transparent 40%);
+}
+
+.glass-panel {
+  border-radius: 0.75rem;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+.glass-panel-subtle {
+  border-radius: 0.625rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+.motion-safe\:animate-fade-in {
+  animation: fade-in 0.22s ease-out;
+}
+
+.motion-safe\:animate-slide-up {
+  animation: slide-up 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.motion-safe\:animate-slide-down {
+  animation: slide-down 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-marquee {
+  animation: marquee 28s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-safe\:animate-fade-in,
+  .motion-safe\:animate-slide-up,
+  .motion-safe\:animate-slide-down,
+  .animate-marquee {
+    animation: none;
+  }
+}
+
+.shimmer-text {
+  background: linear-gradient(
+    110deg,
+    #a1a1aa 0%,
+    #e4e4e7 18%,
+    #38bdf8 38%,
+    #e4e4e7 58%,
+    #a1a1aa 78%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer-sweep 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-text {
+    animation: none;
+    background: none;
+    color: #e4e4e7;
+  }
+}
+
+/* Subtle magnetic hover on primary HUD controls */
+.btn-magnetic {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.2s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn-magnetic:hover {
+    transform: translateY(-1px) scale(1.02);
+    box-shadow: 0 4px 14px rgba(14, 165, 233, 0.15);
+  }
+
+  .btn-magnetic:active {
+    transform: translateY(0) scale(0.99);
+  }
 }

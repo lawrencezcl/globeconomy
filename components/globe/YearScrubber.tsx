@@ -24,7 +24,7 @@ export function YearScrubber({
   const max = years[years.length - 1] ?? year;
 
   return (
-    <div className="pointer-events-auto flex items-center gap-2 rounded-md border border-white/10 bg-black/50 px-3 py-2 backdrop-blur-md">
+    <div className="pointer-events-auto glass-panel-subtle flex items-center gap-2.5 px-3 py-2">
       <Button
         type="button"
         size="sm"
@@ -53,7 +53,7 @@ export function YearScrubber({
         aria-valuenow={year}
         aria-label={t("scrubLabel")}
       />
-      <span className="min-w-[3.5rem] font-mono text-sm tabular-nums text-sky-200">
+      <span className="min-w-[3.5rem] rounded-md border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-center font-mono text-sm tabular-nums text-sky-100">
         {year}
       </span>
     </div>
