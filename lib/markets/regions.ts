@@ -106,6 +106,3 @@ export function getRegion(id: string): RegionBundle | undefined {
 export function isMarketRegion(id: string): id is MarketRegion {
   return MARKET_REGIONS.some((r) => r.id === id);
 }
-
-/** @deprecated use marketRegionForIso from `@/lib/markets/iso-region` */
-export { marketRegionForIso as isoToMarketRegion } from "@/lib/markets/iso-region";

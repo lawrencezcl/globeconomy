@@ -152,10 +152,12 @@ export function CommandCenterDock({
           id={`command-center-panel-${tab}`}
         >
           {tab === "ops" ? (
-            <LiveOpsPanelContent embedded className="px-0.5" />
+            <div className="px-0.5">
+              <LiveOpsPanelContent embedded className="px-0" />
+            </div>
           ) : null}
           {tab === "markets" ? (
-            <div className="flex flex-col gap-3 px-0.5 motion-safe:animate-fade-in">
+            <div className="flex flex-col gap-3 px-0.5">
               <RegionalMarketsBoard
                 open={open && tab === "markets"}
                 onOpenChange={(next) => {

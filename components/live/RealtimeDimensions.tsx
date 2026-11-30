@@ -13,13 +13,17 @@ type LivingApi = {
   coords: { capital: string; match: string };
 };
 
-function weatherLabel(code: number | null): string {
-  if (code == null) return "—";
-  if (code === 0) return "Clear";
-  if (code <= 3) return "Cloud";
-  if (code <= 67) return "Rain";
-  if (code <= 77) return "Snow";
-  return "Fog";
+/** Short WMO weather-code buckets (Open-Meteo) — text only, no emoji. */
+function weatherWmoLabel(
+  code: number | null,
+  t: (key: string) => string,
+): string {
+  if (code == null) return t("wmoUnknown");
+  if (code === 0) return t("wmoClear");
+  if (code <= 3) return t("wmoCloudy");
+  if (code <= 67) return t("wmoRain");
+  if (code <= 77) return t("wmoSnow");
+  return t("wmoFog");
 }
 
 export function RealtimeDimensions({ iso }: { iso: string }) {
@@ -66,7 +70,7 @@ export function RealtimeDimensions({ iso }: { iso: string }) {
         data.weather.tempC != null
           ? `${data.weather.tempC.toFixed(1)}°C`
           : "—",
-      sub: `${weatherLabel(data.weather.weatherCode)} · ${data.coords.capital}`,
+      sub: `${weatherWmoLabel(data.weather.weatherCode, t)} · ${data.coords.capital}`,
       honesty: data.weather.honesty,
       delay: "0ms",
     });

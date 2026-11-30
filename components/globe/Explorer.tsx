@@ -56,7 +56,7 @@ import { PulseToasts } from "@/components/live/PulseToasts";
 import { LiveLayersBar } from "@/components/live/LiveLayersBar";
 import { CinemaAtmosphere } from "@/components/live/CinemaAtmosphere";
 import { DimensionPulseStrip } from "@/components/live/DimensionPulseStrip";
-import { isoToMarketRegion } from "@/lib/markets/regions";
+import { marketRegionForIso } from "@/lib/markets/iso-region";
 import { ImpactFlash } from "@/components/live/ImpactFlash";
 import { useGlobeLiveData } from "@/components/live/useGlobeLiveData";
 import {
@@ -520,7 +520,7 @@ function ExplorerView() {
         onTabChange={setCommandCenterTab}
         isoA3={selectedIsoA3}
         countryName={selectedName}
-        marketsRegion={isoToMarketRegion(selectedIsoA3)}
+        marketsRegion={marketRegionForIso(selectedIsoA3)}
       />
 
       <DimensionPulseStrip enabled={!commandCenterOpen} />

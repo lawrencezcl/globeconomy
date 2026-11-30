@@ -2,21 +2,28 @@
 
 import { cn } from "@/lib/utils";
 
-type Mode = "off" | "ambient" | "cinema";
+export type CinemaAtmosphereMode = "cinema" | "ambient" | "off";
 
 type Props = {
-  /** @deprecated prefer `mode` — kept for call-site compatibility */
+  /** Prefer `mode`. When omitted, `active` maps true→cinema / false→ambient. */
+  mode?: CinemaAtmosphereMode;
+  /** @deprecated prefer `mode` */
   active?: boolean;
+  /** Cinema-only CRT-style scanlines; ignored in ambient mode. */
   scanlines?: boolean;
-  mode?: Mode;
 };
 
+/**
+ * Full-bleed atmospheric layers behind the globe HUD.
+ * - cinema: stronger aurora + particle dust (+ optional scanlines)
+ * - ambient: soft vignette + slow star dust (always-on depth)
+ */
 export function CinemaAtmosphere({
+  mode,
   active,
   scanlines = false,
-  mode,
 }: Props) {
-  const resolved: Mode =
+  const resolved: CinemaAtmosphereMode =
     mode ?? (active ? "cinema" : "ambient");
 
   if (resolved === "off") return null;
@@ -39,8 +46,12 @@ export function CinemaAtmosphere({
         )}
         aria-hidden
       />
+      {/* Soft vignette always — deeper in ambient; cinema keeps edge depth */}
       <div
-        className="pointer-events-none absolute inset-0 z-[5] ambient-vignette"
+        className={cn(
+          "pointer-events-none absolute inset-0 z-[5] ambient-vignette",
+          cinema && "opacity-60",
+        )}
         aria-hidden
       />
       {cinema && scanlines ? (

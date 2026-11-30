@@ -57,9 +57,7 @@ export function LiveTicker({ className }: { className?: string }) {
         <span
           className={cn(
             "h-1.5 w-1.5 rounded-full",
-            connected
-              ? "bg-emerald-400 motion-safe:live-ticker-pulse"
-              : "bg-amber-400",
+            connected ? "bg-emerald-400 live-ticker-pulse" : "bg-amber-400",
           )}
           aria-hidden
         />
