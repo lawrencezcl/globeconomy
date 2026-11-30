@@ -10,12 +10,14 @@
 
 | 文档 | 内容 |
 |------|------|
-| [`docs/REQUIREMENTS.md`](./docs/REQUIREMENTS.md) | **总需求 v2.0（深度工作台规格）** |
+| [`docs/REQUIREMENTS.md`](./docs/REQUIREMENTS.md) | **总需求 v2.1（深度工作台 + 调研挂接）** |
+| [`docs/UX-INTERACTION.md`](./docs/UX-INTERACTION.md) | Explore/Analyze 交互规格 |
+| [`docs/research/`](./docs/research/) | 竞品 / 数据树 / 调研索引 |
 | [`docs/I18N.md`](./docs/I18N.md) | 多语言架构 |
 | [`docs/MEMBERSHIP.md`](./docs/MEMBERSHIP.md) | 会员与收费 |
 | [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) | Cloudflare + GitHub |
 
-> v0.1 地球点选原型仅作技术验证；产品主目标是 **Deep MVP**：国家工作台、时间序列、ICP 价格结构、对比工作室、榜单与 Insights。
+> 薄地球原型仅作技术验证。产品主目标是 **Deep MVP**：国家工作台、时间序列、ICP 价格结构、对比工作室、榜单与 Insights。竞品结论：深度 = **时间 · 分解 · 口径 · 带走 · 情景**。
 
 ## 本地运行
 
