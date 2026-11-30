@@ -86,8 +86,8 @@ export function GlobeView({
           width={size.w}
           height={size.h}
           backgroundColor="rgba(3,7,18,0)"
-          globeImageUrl="//cdn.jsdelivr.net/npm/three-globe/example/img/earth-dark.jpg"
-          bumpImageUrl="//cdn.jsdelivr.net/npm/three-globe/example/img/earth-topology.png"
+          globeImageUrl="/globe/earth-dark.jpg"
+          bumpImageUrl="/globe/earth-topology.png"
           atmosphereColor="#7dd3fc"
           atmosphereAltitude={0.18}
           polygonsData={polygonsData}

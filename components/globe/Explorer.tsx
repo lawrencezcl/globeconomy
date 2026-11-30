@@ -37,6 +37,36 @@ export function Explorer() {
   const [panelSide, setPanelSide] = useState<"right" | "bottom">("right");
   const [metric, setMetric] = useState<ChoroplethMetric>("gdpPerCapita");
   const [compareIsos, setCompareIsos] = useState<string[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("gc:explore");
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          metric?: ChoroplethMetric;
+          compareIsos?: string[];
+        };
+        if (parsed.metric) setMetric(parsed.metric);
+        if (Array.isArray(parsed.compareIsos)) setCompareIsos(parsed.compareIsos);
+      }
+    } catch {
+      /* ignore */
+    }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      sessionStorage.setItem(
+        "gc:explore",
+        JSON.stringify({ metric, compareIsos }),
+      );
+    } catch {
+      /* ignore */
+    }
+  }, [metric, compareIsos, hydrated]);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 768px)");
