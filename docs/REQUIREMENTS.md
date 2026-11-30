@@ -415,9 +415,9 @@ GET /api/compare?countries=JP,DE&indicators=gdp_pc,pli
 
 多 Agent 并行中：
 
-1. **i18n 专项调研** → 并入 `docs/I18N.md`  
-2. **会员/收费专项调研** → 并入 `docs/MEMBERSHIP.md`  
-3. **工程脚手架** → Next.js + next-intl + globe 选国 + entitlements 占位  
+1. **i18n 专项调研** → 并入 `docs/I18N.md`（进行中）  
+2. **会员/收费专项调研** → 已写入 [`docs/MEMBERSHIP.md`](./MEMBERSHIP.md)  
+3. **工程脚手架** → Next.js + next-intl + globe 选国 + entitlements 占位（进行中）  
 
 工程主线（脚手架完成后）：
 
