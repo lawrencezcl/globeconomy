@@ -1,12 +1,12 @@
 {
   "meta": {
-    "title": "GlobeConomy — Global Economy Explorer",
-    "description": "Explore GDP, inflation, and price levels on a 3D globe"
+    "title": "GlobeConomy — globeconomy.world",
+    "description": "Explore GDP, inflation, and price levels on a 3D globe at globeconomy.world"
   },
   "brand": {
     "name": "GlobeConomy",
-    "domain": "globeconomy.world",
-    "tagline": "Spin the globe. Read the economy."
+    "tagline": "globeconomy.world",
+    "domain": "globeconomy.world"
   },
   "nav": {
     "searchPlaceholder": "Search countries…",
@@ -18,6 +18,15 @@
     "hint": "Drag to rotate · Click a country for details",
     "loading": "Loading globe…"
   },
+  "metrics": {
+    "label": "Map metric",
+    "gdpPerCapita": "GDP / capita",
+    "priceLevel": "Price level",
+    "gdp": "GDP total",
+    "cpi": "CPI inflation",
+    "legendLow": "Low",
+    "legendHigh": "High"
+  },
   "panel": {
     "title": "Country details",
     "close": "Close",
@@ -28,6 +37,17 @@
     "priceLevel": "Price level index",
     "year": "Data year",
     "mockNote": "Placeholder mock data. World Bank / IMF / ICP adapters come next.",
-    "membershipNote": "City-level cost of living and other premium features will use membership gates (see lib/entitlements.ts)."
+    "membershipNote": "City-level cost of living and other premium features will use membership gates (see lib/entitlements.ts).",
+    "addCompare": "Add to compare",
+    "removeCompare": "Remove from compare",
+    "inCompare": "In compare set",
+    "compareFull": "Compare limit reached (Free: {limit})"
+  },
+  "compare": {
+    "title": "Compare",
+    "empty": "Select countries and add them to compare",
+    "slots": "{count} / {limit}",
+    "clear": "Clear",
+    "limitHint": "Free plan: up to {limit} countries"
   }
 }

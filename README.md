@@ -1,10 +1,9 @@
-# 全球经济与生活成本比较站
+# GlobeConomy
 
-以可交互三维地球为入口，查询并比较各国/地区的 GDP、CPI/通胀与生活成本（官方价格水平）数据。
+**https://globeconomy.world** — 以可交互三维地球为入口，查询并比较各国/地区的 GDP、CPI/通胀与生活成本（官方价格水平）数据。
 
-**多语言（P0）：** `zh-CN` + `en`（`/[locale]`）  
+**多语言（P0）：** `zh` + `en`（`/[locale]`）  
 **后期：** 会员 Free / Pro / Team（见计费规格）  
-**域名：** [globeconomy.world](https://globeconomy.world)  
 **部署：** Cloudflare Workers（vinext）· **源码：** GitHub
 
 ## 文档
@@ -20,10 +19,17 @@
 
 ```bash
 npm install
-npm run dev -- -p 3456
+npm run dev
 ```
 
-打开 `http://127.0.0.1:3456`（会按语言协商跳到 `/zh-CN` 或 `/en`）。
+默认监听 `0.0.0.0:3456`。打开 `http://127.0.0.1:3456`（会按语言协商跳到 `/zh` 或 `/en`）。
+
+生产预览：
+
+```bash
+npm run build
+npm start
+```
 
 ## 生产部署（摘要）
 
@@ -33,11 +39,12 @@ npm run dev -- -p 3456
 
 细节见 [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md)。
 
-## 当前能力（脚手架）
+## 当前能力（MVP 切片）
 
-- next-intl 双语路由与语言切换  
-- react-globe.gl 地球点选 + 搜索骨架  
-- 国家卡 mock 指标  
-- `lib/entitlements.ts` 会员门控占位  
+- next-intl 双语路由与语言切换（`GlobeConomy` / `globeconomy.world` 品牌文案）
+- react-globe.gl 地球点选 + 搜索 + 国家详情面板
+- Mock 指标 choropleth（人均 GDP / 价格水平 / GDP 总量 / CPI）与图例切换
+- 最多 3 国对比（Free 额度，`lib/entitlements.ts` → `entitlements.compare`）
+- 会员门控占位（城市 COL、导出等后期能力）
 
-真实 WDI/ICP 数据与 vinext 生产配置将在后续迭代接入。
+真实 WDI/ICP 数据与 vinext 生产配置将在后续迭代接入。请勿将任何 API key 写入仓库。

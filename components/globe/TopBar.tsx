@@ -41,7 +41,9 @@ export function TopBar({ countries, onSelectCountry }: TopBarProps) {
         <p className="text-sm font-semibold tracking-wide text-zinc-50">
           {brand("name")}
         </p>
-        <p className="text-[11px] text-zinc-400">{brand("domain")}</p>
+        <p className="text-[10px] tracking-wide text-sky-300/80">
+          {brand("tagline")}
+        </p>
       </div>
 
       <div className="pointer-events-auto relative w-full max-w-sm">
