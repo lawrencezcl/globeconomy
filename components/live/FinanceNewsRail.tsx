@@ -14,10 +14,13 @@ import { cn } from "@/lib/utils";
 
 const REGION_ORDER: FinanceRegion[] = ["us", "eu", "asia", "china", "global"];
 
-function formatCountdown(iso: string, locale: string): string {
+function formatCountdown(
+  iso: string,
+  pastLabel: string,
+): string {
   const target = new Date(iso).getTime();
   const diff = target - Date.now();
-  if (diff <= 0) return "0m";
+  if (diff <= 0) return pastLabel;
   const mins = Math.floor(diff / 60_000);
   if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
@@ -75,7 +78,14 @@ export function FinanceNewsRail({ className, layout = "vertical" }: Props) {
     return () => clearInterval(id);
   }, []);
 
-  const events = useMemo(() => data?.events ?? [], [data?.events]);
+  const macroEvents = useMemo(
+    () => (data?.events ?? []).filter((e) => e.kind === "macro"),
+    [data?.events],
+  );
+  const quakeEvents = useMemo(
+    () => (data?.events ?? []).filter((e) => e.kind === "earthquake"),
+    [data?.events],
+  );
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
@@ -97,14 +107,34 @@ export function FinanceNewsRail({ className, layout = "vertical" }: Props) {
               {t("eventsTitle")}
             </h3>
             <ul className="flex gap-2 overflow-x-auto pb-1">
-              {events.slice(0, 10).map((ev) => (
+              {macroEvents.slice(0, 8).map((ev) => (
                 <EventChip key={ev.id} item={ev} locale={locale} t={t} tick={tick} />
               ))}
-              {!events.length ? (
+              {!macroEvents.length ? (
                 <li className="text-zinc-500">{t("eventsEmpty")}</li>
               ) : null}
             </ul>
           </section>
+
+          {quakeEvents.length ? (
+            <section>
+              <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200/85">
+                {t("quakesTitle")}
+              </h3>
+              <p className="mb-1.5 text-[9px] text-zinc-500">{t("quakesNote")}</p>
+              <ul className="flex gap-2 overflow-x-auto pb-1">
+                {quakeEvents.slice(0, 4).map((ev) => (
+                  <EventChip
+                    key={ev.id}
+                    item={ev}
+                    locale={locale}
+                    t={t}
+                    tick={tick}
+                  />
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           <section>
             <h3 className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
@@ -157,7 +187,7 @@ function EventChip({
   tick: number;
 }) {
   const title = locale.startsWith("zh") ? item.titleZh : item.title;
-  const countdown = formatCountdown(item.estimatedAt, locale);
+  const countdown = formatCountdown(item.estimatedAt, t("countdownPast"));
   void tick;
 
   return (
@@ -165,10 +195,14 @@ function EventChip({
       <HoloFrame
         innerClassName={cn(
           "flex flex-col gap-1 rounded-md border border-white/10 bg-black/40 px-2 py-1.5",
-          item.marketMoving && "border-amber-400/35",
+          item.kind === "earthquake" && "border-amber-400/35",
+          item.marketMoving && item.kind !== "earthquake" && "border-rose-400/30",
         )}
       >
-        <span className="line-clamp-2 text-[11px] font-medium text-zinc-100">
+        <span
+          className="line-clamp-2 text-[11px] font-medium text-zinc-100"
+          title={title}
+        >
           {title}
         </span>
         <div className="flex flex-wrap items-center gap-1 text-[10px]">

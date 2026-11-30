@@ -251,8 +251,8 @@ export function RegionalMarketsBoard({
 
       <div
         className={cn(
-          "flex flex-col gap-3 overflow-y-auto sm:flex-row",
-          embedded ? "max-h-48" : "flex-1 px-3.5 py-3",
+          "flex flex-col gap-3 sm:flex-row",
+          embedded ? "min-h-0" : "flex-1 overflow-y-auto px-3.5 py-3",
         )}
       >
         {loading && !data ? (
@@ -281,6 +281,7 @@ export function RegionalMarketsBoard({
           {data.anyMock || data.anyStale ? (
             <span className="ml-2 text-amber-300/90">({t("stale")})</span>
           ) : null}
+          <p className="mt-1 text-zinc-500">{t("sessionNote")}</p>
           <p className="mt-1 text-amber-200/75">{t("fxNote")}</p>
         </footer>
       ) : null}

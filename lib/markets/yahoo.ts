@@ -80,7 +80,8 @@ export async function fetchYahooQuote(
         : new Date().toISOString();
     return {
       symbol: meta.symbol ?? symbol,
-      name: meta.longName ?? meta.shortName ?? displayName,
+      // Prefer our short labels; Yahoo longName truncates awkwardly in the dock
+      name: displayName || meta.shortName || meta.longName || symbol,
       price: price != null ? Math.round(price * 100) / 100 : null,
       changePct:
         changePct != null ? Math.round(changePct * 100) / 100 : null,

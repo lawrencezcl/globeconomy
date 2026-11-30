@@ -132,7 +132,11 @@ export function CommandCenterDock({
         <div
           className={cn(
             "min-h-0 flex-1 overflow-y-auto px-3 py-3",
-            mobile ? "max-h-[calc(45vh-3.25rem)]" : "max-h-[min(52dvh,28rem)]",
+            mobile
+              ? "max-h-[calc(45vh-3.25rem)]"
+              : tab === "markets"
+                ? "max-h-[min(70dvh,40rem)]"
+                : "max-h-[min(52dvh,28rem)]",
           )}
           role="tabpanel"
           id={`command-center-panel-${tab}`}

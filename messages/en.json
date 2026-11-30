@@ -130,7 +130,8 @@
     "title": "Regional markets",
     "close": "Close markets",
     "loading": "Loading unofficial market snapshots…",
-    "disclaimer": "Delayed/unofficial public quotes—not investment advice."
+    "disclaimer": "Delayed/unofficial public quotes—not investment advice.",
+    "sessionNote": "As-of is the last Yahoo session print (weekends/holidays stay on the prior close)."
   },
   "nav": {
     "searchPlaceholder": "Search countries…",
@@ -325,6 +326,9 @@
     "honestyCalendar": "Macro dates are a recurring schedule guide (weekday estimates) with official links—not scraped from Investing.com or live economic calendars.",
     "eventsTitle": "Events & macro guide",
     "eventsEmpty": "No upcoming guide items in window.",
+    "quakesTitle": "Significant quakes (USGS)",
+    "quakesNote": "Recent M6+ events — separate from the macro schedule guide.",
+    "countdownPast": "past",
     "headlinesTitle": "Regional business headlines",
     "scheduleGuide": "guide",
     "marketMoving": "market-moving",
