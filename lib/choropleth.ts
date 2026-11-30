@@ -1,4 +1,8 @@
 import { getCountryEconomy } from "@/lib/economy";
+import {
+  choroplethValueForMetric,
+  type MetricId,
+} from "@/lib/deep";
 import type { CountryEconomy } from "@/lib/mock-economy";
 
 /** Choropleth metrics available in the MVP. */
@@ -14,6 +18,13 @@ export const CHOROPLETH_METRICS: ChoroplethMetric[] = [
   "gdp",
   "cpi",
 ];
+
+const METRIC_MAP: Record<ChoroplethMetric, MetricId> = {
+  gdpPerCapita: "gdpPerCapitaUsd",
+  priceLevel: "priceLevel",
+  gdp: "gdpUsd",
+  cpi: "cpiInflationPct",
+};
 
 export function metricValue(
   economy: CountryEconomy,
@@ -31,7 +42,21 @@ export function metricValue(
   }
 }
 
-/** Approximate domain for mock data coloring. */
+function deepValue(
+  isoA3: string,
+  metric: ChoroplethMetric,
+  year?: number,
+): number | null {
+  const metricId = METRIC_MAP[metric];
+  let v = choroplethValueForMetric(isoA3, metricId, year);
+  if (v == null) return null;
+  if (metric === "gdp") {
+    v = v / 1e9;
+  }
+  return v;
+}
+
+/** Approximate domain for coloring (deep-aware when year omitted uses latest). */
 const DOMAIN: Record<ChoroplethMetric, [number, number]> = {
   gdpPerCapita: [1500, 90000],
   priceLevel: [35, 150],
@@ -45,7 +70,6 @@ const DOMAIN: Record<ChoroplethMetric, [number, number]> = {
  */
 function lerpColor(t: number): string {
   const clamped = Math.min(1, Math.max(0, t));
-  // low: #0c4a6e (sky-900), mid: #0ea5e9 (sky-500), high: #fbbf24 (amber-400)
   const stops: [number, number, number][] = [
     [12, 74, 110],
     [14, 165, 233],
@@ -66,6 +90,7 @@ export function colorForMetric(
   metric: ChoroplethMetric,
   selectedIsoA3: string | null,
   compareIsos: string[] = [],
+  year?: number,
 ): string {
   if (isoA3 === selectedIsoA3) {
     return "rgba(255, 255, 255, 0.65)";
@@ -74,8 +99,10 @@ export function colorForMetric(
     return "rgba(52, 211, 153, 0.55)";
   }
 
-  const economy = getCountryEconomy(isoA3);
-  const value = metricValue(economy, metric);
+  const fromDeep = deepValue(isoA3, metric, year);
+  const value =
+    fromDeep ??
+    metricValue(getCountryEconomy(isoA3), metric);
   const [lo, hi] = DOMAIN[metric];
   const t = (value - lo) / (hi - lo);
   return lerpColor(t);
