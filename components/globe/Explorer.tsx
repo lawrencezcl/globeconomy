@@ -1,18 +1,38 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { BarChart2, Lightbulb } from "lucide-react";
 import { TopBar } from "@/components/globe/TopBar";
 import { CountryPanel } from "@/components/globe/CountryPanel";
 import { MetricSwitcher } from "@/components/globe/MetricSwitcher";
 import { CompareTray } from "@/components/globe/CompareTray";
+import { YearScrubber } from "@/components/globe/YearScrubber";
+import { RankingsPanel } from "@/components/globe/RankingsPanel";
+import { InsightsPanel } from "@/components/globe/InsightsPanel";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { useRouter } from "@/i18n/navigation";
 import type { CountrySummary } from "@/lib/countries";
-import type { ChoroplethMetric } from "@/lib/choropleth";
+import {
+  CHOROPLETH_METRICS,
+  defaultMapYear,
+  type ChoroplethMetric,
+} from "@/lib/choropleth";
+import { availableYears } from "@/lib/deep";
+import type { InsightPreset } from "@/lib/insights";
 import {
   anonymousContext,
   entitlements,
 } from "@/lib/entitlements";
+import { cn } from "@/lib/utils";
 
 const GlobeView = dynamic(
   () =>
@@ -27,46 +47,71 @@ const GlobeView = dynamic(
   },
 );
 
+type ExploreMode = "explore" | "analyze";
+
+function parseMetric(raw: string | null): ChoroplethMetric {
+  if (raw && CHOROPLETH_METRICS.includes(raw as ChoroplethMetric)) {
+    return raw as ChoroplethMetric;
+  }
+  return "gdpPerCapitaUsd";
+}
+
 export function Explorer() {
   const locale = useLocale();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const tGlobe = useTranslations("globe");
+  const tModes = useTranslations("modes");
+
   const [countries, setCountries] = useState<CountrySummary[]>([]);
   const [selectedIsoA3, setSelectedIsoA3] = useState<string | null>(null);
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelSide, setPanelSide] = useState<"right" | "bottom">("right");
-  const [metric, setMetric] = useState<ChoroplethMetric>("gdpPerCapita");
-  const [compareIsos, setCompareIsos] = useState<string[]>([]);
-  const [hydrated, setHydrated] = useState(false);
+  const [mode, setMode] = useState<ExploreMode>("explore");
+  const [rankingsOpen, setRankingsOpen] = useState(false);
+  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [playing, setPlaying] = useState(false);
 
-  useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem("gc:explore");
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
-          metric?: ChoroplethMetric;
-          compareIsos?: string[];
-        };
-        if (parsed.metric) setMetric(parsed.metric);
-        if (Array.isArray(parsed.compareIsos)) setCompareIsos(parsed.compareIsos);
-      }
-    } catch {
-      /* ignore */
-    }
-    setHydrated(true);
-  }, []);
+  const metric = useMemo(
+    () => parseMetric(searchParams.get("metric")),
+    [searchParams],
+  );
 
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      sessionStorage.setItem(
-        "gc:explore",
-        JSON.stringify({ metric, compareIsos }),
-      );
-    } catch {
-      /* ignore */
-    }
-  }, [metric, compareIsos, hydrated]);
+  const yearParam = searchParams.get("year");
+  const compareParam = searchParams.get("compare");
+
+  const years = useMemo(() => availableYears(metric), [metric]);
+  const defaultYear = defaultMapYear(metric);
+  const year = yearParam ? Number(yearParam) : defaultYear;
+
+  const compareIsos = useMemo(() => {
+    if (!compareParam) return [];
+    return compareParam
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean)
+      .slice(0, entitlements.compare.limit(anonymousContext()));
+  }, [compareParam]);
+
+  const syncUrl = useCallback(
+    (patch: {
+      metric?: ChoroplethMetric;
+      year?: number;
+      compare?: string[];
+    }) => {
+      const params = new URLSearchParams(searchParams.toString());
+      const m = patch.metric ?? metric;
+      const y = patch.year ?? year;
+      params.set("metric", m);
+      params.set("year", String(y));
+      const cmp = patch.compare ?? compareIsos;
+      if (cmp.length) params.set("compare", cmp.join(","));
+      else params.delete("compare");
+      router.replace(`/?${params.toString()}`);
+    },
+    [searchParams, metric, year, compareIsos, router],
+  );
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 768px)");
@@ -75,6 +120,27 @@ export function Explorer() {
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
   }, []);
+
+  useEffect(() => {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reduced.matches) setPlaying(false);
+  }, []);
+
+  useEffect(() => {
+    if (!playing || years.length < 2) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reduced.matches) {
+      setPlaying(false);
+      return;
+    }
+    const id = window.setInterval(() => {
+      const current = years.includes(year) ? year : years[0];
+      const idx = years.indexOf(current);
+      const nextYear = years[(idx + 1) % years.length];
+      syncUrl({ year: nextYear });
+    }, 1200);
+    return () => window.clearInterval(id);
+  }, [playing, years, year, syncUrl]);
 
   const onCountriesLoaded = useCallback((list: CountrySummary[]) => {
     setCountries(list);
@@ -100,21 +166,49 @@ export function Explorer() {
     [countries, locale],
   );
 
-  const toggleCompare = useCallback((isoA3: string) => {
-    setCompareIsos((prev) => {
-      if (prev.includes(isoA3)) {
-        return prev.filter((x) => x !== isoA3);
-      }
-      if (!entitlements.compare.canAdd(prev, anonymousContext())) {
-        return prev;
-      }
-      return [...prev, isoA3];
-    });
-  }, []);
+  const toggleCompare = useCallback(
+    (isoA3: string) => {
+      const next = compareIsos.includes(isoA3)
+        ? compareIsos.filter((x) => x !== isoA3)
+        : entitlements.compare.canAdd(compareIsos, anonymousContext())
+          ? [...compareIsos, isoA3]
+          : compareIsos;
+      syncUrl({ compare: next });
+    },
+    [compareIsos, syncUrl],
+  );
 
-  const removeCompare = useCallback((isoA3: string) => {
-    setCompareIsos((prev) => prev.filter((x) => x !== isoA3));
-  }, []);
+  const removeCompare = useCallback(
+    (isoA3: string) => {
+      syncUrl({ compare: compareIsos.filter((x) => x !== isoA3) });
+    },
+    [compareIsos, syncUrl],
+  );
+
+  const enterAnalyze = useCallback(() => {
+    if (selectedIsoA3) {
+      router.push(`/c/${selectedIsoA3}`);
+      return;
+    }
+    setMode("analyze");
+    setPanelOpen(true);
+  }, [selectedIsoA3, router]);
+
+  const applyInsight = useCallback(
+    (preset: InsightPreset) => {
+      const { metric: m, year: y, compareIsos: cmp } = preset.apply;
+      syncUrl({
+        metric: m,
+        year: y ?? year,
+        compare: cmp,
+      });
+      if (cmp?.length) {
+        setSelectedIsoA3(cmp[0]);
+      }
+      setInsightsOpen(false);
+    },
+    [syncUrl, year],
+  );
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#030712]">
@@ -123,25 +217,92 @@ export function Explorer() {
         selectedIsoA3={selectedIsoA3}
         compareIsos={compareIsos}
         metric={metric}
+        year={year}
         onCountriesLoaded={onCountriesLoaded}
         onSelectCountry={({ isoA3, name }) => selectByIso(isoA3, name)}
       />
 
       <TopBar countries={countries} onSelectCountry={(iso) => selectByIso(iso)} />
 
-      <MetricSwitcher metric={metric} onChange={setMetric} />
+      <div className="pointer-events-none absolute left-3 top-[4.5rem] z-[55] flex flex-col gap-2 sm:left-4">
+        <div className="pointer-events-auto flex rounded-md border border-white/10 bg-black/50 p-1 backdrop-blur-md">
+          {(["explore", "analyze"] as ExploreMode[]).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={cn(
+                "rounded px-3 py-1.5 text-xs font-medium",
+                mode === m
+                  ? "bg-sky-500/25 text-sky-200"
+                  : "text-zinc-400 hover:text-zinc-200",
+              )}
+              onClick={() => {
+                setMode(m);
+                if (m === "analyze") enterAnalyze();
+              }}
+            >
+              {tModes(m)}
+            </button>
+          ))}
+        </div>
+        <div className="pointer-events-auto">
+          <YearScrubber
+            years={years.length ? years : [year]}
+            year={year}
+            playing={playing}
+            onYearChange={(y) => syncUrl({ year: y })}
+            onPlayingChange={setPlaying}
+          />
+        </div>
+      </div>
+
+      <div className="pointer-events-none absolute right-3 top-[4.5rem] z-[55] flex flex-col gap-2 sm:right-4">
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="pointer-events-auto gap-1 bg-black/50 backdrop-blur-md"
+          onClick={() => setRankingsOpen(true)}
+        >
+          <BarChart2 className="h-4 w-4" />
+          {tGlobe("rankings")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="pointer-events-auto gap-1 bg-black/50 backdrop-blur-md"
+          onClick={() => setInsightsOpen(true)}
+        >
+          <Lightbulb className="h-4 w-4" />
+          {tGlobe("insights")}
+        </Button>
+      </div>
+
+      {mode === "analyze" && !selectedIsoA3 && (
+        <p className="pointer-events-none absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-md border border-amber-500/30 bg-amber-950/60 px-3 py-2 text-xs text-amber-100">
+          {tGlobe("analyzePrompt")}
+        </p>
+      )}
+
+      <MetricSwitcher
+        metric={metric}
+        year={year}
+        onChange={(m) => syncUrl({ metric: m, year: defaultMapYear(m) })}
+      />
 
       <CompareTray
         compareIsos={compareIsos}
         countries={countries}
         metric={metric}
+        year={year}
         onSelect={(iso) => selectByIso(iso)}
         onRemove={removeCompare}
-        onClear={() => setCompareIsos([])}
+        onClear={() => syncUrl({ compare: [] })}
       />
 
       {compareIsos.length === 0 && (
-        <p className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-md border border-white/10 bg-black/45 px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md max-sm:hidden">
+        <p className="pointer-events-none absolute bottom-4 left-1/2 z-20 hidden -translate-x-1/2 rounded-md border border-white/10 bg-black/45 px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md sm:block">
           {tGlobe("hint")}
         </p>
       )}
@@ -155,6 +316,35 @@ export function Explorer() {
         compareIsos={compareIsos}
         onToggleCompare={toggleCompare}
       />
+
+      <Sheet open={rankingsOpen} onOpenChange={setRankingsOpen}>
+        <SheetContent side="right" className="w-[min(100%,22rem)]">
+          <SheetHeader>
+            <SheetTitle>{tGlobe("rankings")}</SheetTitle>
+          </SheetHeader>
+          <div className="overflow-y-auto px-4 pb-6">
+            <RankingsPanel
+              metric={metric}
+              year={year}
+              onSelectCountry={(iso) => {
+                selectByIso(iso);
+                setRankingsOpen(false);
+              }}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={insightsOpen} onOpenChange={setInsightsOpen}>
+        <SheetContent side="right" className="w-[min(100%,24rem)]">
+          <SheetHeader>
+            <SheetTitle>{tGlobe("insights")}</SheetTitle>
+          </SheetHeader>
+          <div className="px-4 pb-6">
+            <InsightsPanel onApply={applyInsight} />
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

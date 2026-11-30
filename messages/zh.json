@@ -15,20 +15,83 @@
     "noResults": "无匹配国家"
   },
   "globe": {
-    "hint": "拖拽旋转 · 点击国家查看详情",
-    "loading": "正在加载地球…"
+    "hint": "拖拽旋转 · 点击国家 · 加入对比",
+    "loading": "正在加载地球…",
+    "rankings": "榜单",
+    "insights": "洞察",
+    "analyzePrompt": "请先在地球上选中国家，再点「分析」—或在预览面板中打开国家工作台。"
+  },
+  "modes": {
+    "explore": "探索",
+    "analyze": "分析"
+  },
+  "yearScrubber": {
+    "play": "播放年份",
+    "pause": "暂停",
+    "scrubLabel": "地图年份"
   },
   "metrics": {
     "label": "地图指标",
-    "gdpPerCapita": "人均 GDP",
+    "gdpPerCapitaUsd": "人均 GDP",
+    "gdpPerCapitaPppUsd": "人均 GDP（PPP）",
+    "gdpUsd": "GDP 总量",
+    "gdpGrowthPct": "GDP 增速",
+    "cpiInflationPct": "CPI 通胀",
     "priceLevel": "价格水平",
+    "unemploymentPct": "失业率",
+    "laborForceParticipationPct": "劳动参与率",
+    "tradePctGdp": "贸易开放度",
+    "currentAccountPctGdp": "经常账户",
+    "gniPerCapitaUsd": "人均 GNI",
+    "lifeExpectancy": "预期寿命",
+    "gdpPerCapita": "人均 GDP",
     "gdp": "GDP 总量",
     "cpi": "CPI 通胀",
     "legendLow": "低",
     "legendHigh": "高"
   },
+  "rankings": {
+    "top": "前十名",
+    "bottom": "后十名",
+    "noData": "该指标与年份暂无榜单数据。"
+  },
+  "insights": {
+    "heading": "预设视角",
+    "livingStandardsPpp": {
+      "title": "生活水平（PPP）",
+      "description": "按 PPP 人均 GDP 着色—看谁拥有更高的实际收入。"
+    },
+    "inflationHeat": {
+      "title": "通胀热度图",
+      "description": "查看最新 WDI 年份里消费价格涨幅最大的地区。"
+    },
+    "priceLevelVsUsa": {
+      "title": "价格水平对照组",
+      "description": "加载派生价格水平，并在对比篮中固定美、中、德、印、巴。"
+    },
+    "laborMarketStress": {
+      "title": "劳动力市场压力",
+      "description": "按失业率着色，有数据时可进入工作台劳动页签。"
+    },
+    "externalBalance": {
+      "title": "对外平衡",
+      "description": "经常账户占 GDP 比重—顺差与逆差一览。"
+    },
+    "tradeOpenness": {
+      "title": "贸易开放",
+      "description": "进出口占 GDP—小型开放经济体在图上更突出。"
+    },
+    "longevityDevelopment": {
+      "title": "寿命与发展",
+      "description": "出生时预期寿命，与人均收入指标互补。"
+    },
+    "growthMomentum": {
+      "title": "增长动能",
+      "description": "最新年实际 GDP 增速—配合年份滑块回顾 2000 年代。"
+    }
+  },
   "panel": {
-    "title": "国家详情",
+    "title": "国家预览",
     "close": "关闭",
     "iso": "ISO",
     "gdp": "GDP（十亿美元）",
@@ -36,6 +99,8 @@
     "cpi": "CPI 通胀（%）",
     "priceLevel": "价格水平指数",
     "year": "数据年份",
+    "percentile": "全球分位（人均 GDP）：{value}",
+    "openWorkbench": "打开工作台",
     "mockNote": "宏观数据来自 World Bank WDI 快照；价格水平为 GDP 人均美元/PPP 派生指数（非官方 ICP World=100），缺数时回退 mock。",
     "membershipNote": "城市级生活成本等高级能力将通过会员门控开放（见 lib/entitlements.ts）。",
     "addCompare": "加入对比",
@@ -48,6 +113,77 @@
     "empty": "点选国家后加入对比",
     "slots": "{count} / {limit}",
     "clear": "清空",
-    "limitHint": "Free 计划最多 {limit} 国"
+    "limitHint": "Free 计划最多 {limit} 国",
+    "openStudio": "打开对比工作室"
+  },
+  "workbench": {
+    "notFound": "深度数据集中未找到该国。",
+    "backExplore": "返回地球",
+    "openCompare": "对比该国",
+    "tabs": {
+      "overview": "概览",
+      "series": "时间序列",
+      "prices": "价格",
+      "labor": "劳动",
+      "external": "对外",
+      "sources": "来源"
+    },
+    "overviewNarrative": "{name} 一览",
+    "overviewCta": "{name} 在所选年份的人均 GDP 约处于全球第 {percentile} 分位—可在「价格」查看结构、「时间序列」查看历史。",
+    "macroSection": "宏观",
+    "priceSection": "价格水平",
+    "seriesHint": "最多选择两个指标叠加制图。",
+    "forecastNote": "虚线表示预测桩数据（如有）—非官方 IMF 预测。",
+    "priceDisclaimer": "分类条形使用由国家级价格水平派生的示意代理，除非标注为官方 ICP。请勿当作世界银行 ICP World=100 表。",
+    "sourcesIntro": "GlobeConomy Deep MVP 的国家序列与快照来自：",
+    "noData": "无数据",
+    "percentile": "全球 p{value}",
+    "icpEmpty": "该国可用价格分类少于 4 项。",
+    "icp": {
+      "food": "食品饮料",
+      "housing": "住房与水电",
+      "transport": "交通",
+      "health": "医疗",
+      "education": "教育"
+    },
+    "metrics": {
+      "gdpPerCapitaUsd": "人均 GDP（美元）",
+      "gdpPerCapitaPppUsd": "人均 GDP（PPP 美元）",
+      "gdpUsd": "GDP（现价美元）",
+      "gdpGrowthPct": "GDP 增速（%）",
+      "cpiInflationPct": "CPI 通胀（%）",
+      "priceLevel": "价格水平（代理）",
+      "unemploymentPct": "失业率（%）",
+      "laborForceParticipationPct": "劳动参与率（%）",
+      "tradePctGdp": "贸易（占 GDP%）",
+      "currentAccountPctGdp": "经常账户（占 GDP%）",
+      "gniPerCapitaUsd": "人均 GNI（美元）"
+    }
+  },
+  "compareStudio": {
+    "title": "对比工作室",
+    "empty": "从地球对比篮添加国家，或打开 ?c=ISO1,ISO2 分享链接。",
+    "backExplore": "返回地球",
+    "slots": "{count} / {limit} 国",
+    "limitExceeded": "链接中的国家数超过 Free 上限（{limit}），仅显示前几个席位。",
+    "copyLink": "复制分享链接",
+    "copied": "已复制",
+    "metric": "指标",
+    "priceStructure": "价格结构（代理分类）",
+    "icp": {
+      "food": "食品",
+      "housing": "住房",
+      "transport": "交通",
+      "health": "医疗",
+      "education": "教育"
+    },
+    "metrics": {
+      "gdpPerCapitaUsd": "人均 GDP",
+      "gdpGrowthPct": "增速",
+      "cpiInflationPct": "通胀",
+      "priceLevel": "价格水平",
+      "unemploymentPct": "失业",
+      "tradePctGdp": "贸易"
+    }
   }
 }

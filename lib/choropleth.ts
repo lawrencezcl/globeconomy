@@ -1,73 +1,80 @@
 import { getCountryEconomy } from "@/lib/economy";
 import {
+  CHOROPLETH_METRIC_IDS,
   choroplethValueForMetric,
+  availableYears,
   type MetricId,
 } from "@/lib/deep";
 import type { CountryEconomy } from "@/lib/mock-economy";
 
-/** Choropleth metrics available in the MVP. */
-export type ChoroplethMetric =
-  | "gdpPerCapita"
-  | "priceLevel"
-  | "gdp"
-  | "cpi";
+/** Choropleth metrics — same ids as deep MAP_METRICS. */
+export type ChoroplethMetric = MetricId;
 
-export const CHOROPLETH_METRICS: ChoroplethMetric[] = [
-  "gdpPerCapita",
-  "priceLevel",
-  "gdp",
-  "cpi",
-];
+export const CHOROPLETH_METRICS: ChoroplethMetric[] = CHOROPLETH_METRIC_IDS;
+export const MAP_METRICS = CHOROPLETH_METRIC_IDS;
 
-const METRIC_MAP: Record<ChoroplethMetric, MetricId> = {
+const LEGACY_METRIC_MAP: Record<
+  "gdpPerCapita" | "priceLevel" | "gdp" | "cpi",
+  MetricId
+> = {
   gdpPerCapita: "gdpPerCapitaUsd",
   priceLevel: "priceLevel",
   gdp: "gdpUsd",
   cpi: "cpiInflationPct",
 };
 
+/** Panel / compare tray fallback from economy snapshot. */
 export function metricValue(
   economy: CountryEconomy,
   metric: ChoroplethMetric,
 ): number {
   switch (metric) {
-    case "gdpPerCapita":
+    case "gdpPerCapitaUsd":
       return economy.gdpPerCapitaUsd;
     case "priceLevel":
       return economy.priceLevelIndex;
-    case "gdp":
+    case "gdpUsd":
       return economy.gdpUsdBn;
-    case "cpi":
+    case "cpiInflationPct":
       return economy.cpiInflationPct;
+    default:
+      return economy.gdpPerCapitaUsd;
   }
 }
 
-function deepValue(
+function displayValue(
   isoA3: string,
   metric: ChoroplethMetric,
   year?: number,
 ): number | null {
-  const metricId = METRIC_MAP[metric];
-  let v = choroplethValueForMetric(isoA3, metricId, year);
-  if (v == null) return null;
-  if (metric === "gdp") {
-    v = v / 1e9;
+  let v = choroplethValueForMetric(isoA3, metric, year);
+  if (v == null) {
+    const eco = getCountryEconomy(isoA3);
+    if (metric === "gdpUsd") return eco.gdpUsdBn;
+    if (metric === "gdpPerCapitaUsd") return eco.gdpPerCapitaUsd;
+    if (metric === "priceLevel") return eco.priceLevelIndex;
+    if (metric === "cpiInflationPct") return eco.cpiInflationPct;
+    return null;
   }
+  if (metric === "gdpUsd") return v / 1e9;
   return v;
 }
 
-/** Approximate domain for coloring (deep-aware when year omitted uses latest). */
-const DOMAIN: Record<ChoroplethMetric, [number, number]> = {
-  gdpPerCapita: [1500, 90000],
+const DOMAIN: Partial<Record<MetricId, [number, number]>> = {
+  gdpPerCapitaUsd: [1500, 90000],
+  gdpPerCapitaPppUsd: [2000, 120000],
   priceLevel: [35, 150],
-  gdp: [20, 28000],
-  cpi: [-1, 8],
+  gdpUsd: [20, 28000],
+  gdpGrowthPct: [-5, 12],
+  cpiInflationPct: [-1, 12],
+  unemploymentPct: [2, 25],
+  laborForceParticipationPct: [40, 80],
+  tradePctGdp: [15, 200],
+  currentAccountPctGdp: [-12, 12],
+  gniPerCapitaUsd: [1500, 90000],
+  lifeExpectancy: [55, 85],
 };
 
-/**
- * Map a value in [0,1] to an rgba string (cool → warm teal/amber scale).
- * Avoids purple-glow defaults; uses cyan → teal → amber.
- */
 function lerpColor(t: number): string {
   const clamped = Math.min(1, Math.max(0, t));
   const stops: [number, number, number][] = [
@@ -99,27 +106,22 @@ export function colorForMetric(
     return "rgba(52, 211, 153, 0.55)";
   }
 
-  const fromDeep = deepValue(isoA3, metric, year);
-  const value =
-    fromDeep ??
-    metricValue(getCountryEconomy(isoA3), metric);
-  const [lo, hi] = DOMAIN[metric];
-  const t = (value - lo) / (hi - lo);
+  const value = displayValue(isoA3, metric, year);
+  if (value == null) return "rgba(30, 41, 59, 0.45)";
+
+  const [lo, hi] = DOMAIN[metric] ?? [value * 0.5, value * 1.5];
+  const t = (value - lo) / (hi - lo || 1);
   return lerpColor(t);
 }
 
-export function legendStops(metric: ChoroplethMetric): {
+export function legendStops(metric: ChoroplethMetric, year?: number): {
   labelLow: string;
   labelHigh: string;
   colors: string[];
 } {
-  const [lo, hi] = DOMAIN[metric];
-  const format =
-    metric === "gdpPerCapita"
-      ? (n: number) => `$${(n / 1000).toFixed(0)}k`
-      : metric === "gdp"
-        ? (n: number) => `${n >= 1000 ? `${(n / 1000).toFixed(0)}k` : n}`
-        : (n: number) => String(Math.round(n));
+  void year;
+  const [lo, hi] = DOMAIN[metric] ?? [0, 100];
+  const format = (n: number) => formatLegend(metric, n);
 
   return {
     labelLow: format(lo),
@@ -127,3 +129,61 @@ export function legendStops(metric: ChoroplethMetric): {
     colors: [0, 0.25, 0.5, 0.75, 1].map((t) => lerpColor(t)),
   };
 }
+
+export function formatMetricValue(
+  metric: ChoroplethMetric,
+  value: number,
+  locale: string,
+): string {
+  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
+  if (metric === "gdpPerCapitaUsd" || metric === "gdpPerCapitaPppUsd" || metric === "gniPerCapitaUsd") {
+    return new Intl.NumberFormat(loc, {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 0,
+    }).format(value);
+  }
+  if (metric === "gdpUsd") {
+    const usd = value > 1e6 ? value : value * 1e9;
+    return new Intl.NumberFormat(loc, {
+      style: "currency",
+      currency: "USD",
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(usd);
+  }
+  if (
+    metric === "cpiInflationPct" ||
+    metric === "gdpGrowthPct" ||
+    metric === "unemploymentPct" ||
+    metric === "laborForceParticipationPct" ||
+    metric === "tradePctGdp" ||
+    metric === "currentAccountPctGdp"
+  ) {
+    return `${new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(value)}%`;
+  }
+  if (metric === "lifeExpectancy") {
+    return `${new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(value)} yrs`;
+  }
+  return new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(value);
+}
+
+function formatLegend(metric: ChoroplethMetric, n: number): string {
+  if (metric === "gdpPerCapitaUsd" || metric === "gdpPerCapitaPppUsd" || metric === "gniPerCapitaUsd") {
+    return `$${(n / 1000).toFixed(0)}k`;
+  }
+  if (metric === "gdpUsd") {
+    return n >= 1000 ? `${(n / 1000).toFixed(0)}k bn` : String(Math.round(n));
+  }
+  if (metric.includes("Pct") || metric === "lifeExpectancy") {
+    return metric === "lifeExpectancy" ? `${Math.round(n)}y` : `${n.toFixed(0)}%`;
+  }
+  return String(Math.round(n));
+}
+
+export function defaultMapYear(metric: ChoroplethMetric): number {
+  const years = availableYears(metric);
+  return years[years.length - 1] ?? 2024;
+}
+
+export { LEGACY_METRIC_MAP };

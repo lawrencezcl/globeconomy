@@ -9,7 +9,9 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
 import { getCountryEconomy } from "@/lib/economy";
+import { getDeepCountry, getWorldPercentile } from "@/lib/deep";
 import {
   anonymousContext,
   entitlements,
@@ -43,12 +45,17 @@ export function CountryPanel({
   const t = useTranslations("panel");
   const locale = useLocale();
   const economy = isoA3 ? getCountryEconomy(isoA3) : null;
+  const deep = isoA3 ? getDeepCountry(isoA3) : null;
   const ctx = anonymousContext();
   const limit = entitlements.compare.limit(ctx);
   const inCompare = isoA3 ? compareIsos.includes(isoA3) : false;
   const canAdd =
     isoA3 != null &&
     (inCompare || entitlements.compare.canAdd(compareIsos, ctx));
+  const pct =
+    isoA3 && deep
+      ? getWorldPercentile(isoA3, "gdpPerCapitaUsd", deep.gdpPerCapitaYear ?? undefined)
+      : null;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -57,6 +64,11 @@ export function CountryPanel({
           <SheetTitle>{countryName || t("title")}</SheetTitle>
           <SheetDescription>
             {isoA3 ? `${t("iso")}: ${isoA3}` : t("title")}
+            {pct != null && (
+              <span className="mt-1 block text-sky-300/90">
+                {t("percentile", { value: pct })}
+              </span>
+            )}
           </SheetDescription>
         </SheetHeader>
 
@@ -80,6 +92,14 @@ export function CountryPanel({
             />
             <MetricRow label={t("year")} value={String(economy.year)} />
 
+            {isoA3 && (
+              <Link href={`/c/${isoA3}`} className="block">
+                <Button type="button" className="w-full" variant="default">
+                  {t("openWorkbench")}
+                </Button>
+              </Link>
+            )}
+
             <div className="pt-1">
               {inCompare ? (
                 <Button
@@ -94,6 +114,7 @@ export function CountryPanel({
                 <Button
                   type="button"
                   className="w-full"
+                  variant="outline"
                   disabled={!canAdd}
                   onClick={() => onToggleCompare(isoA3)}
                 >

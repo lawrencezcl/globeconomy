@@ -3,40 +3,28 @@
 import { useLocale, useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getCountryEconomy } from "@/lib/economy";
+import { Link } from "@/i18n/navigation";
+import { choroplethValueForMetric } from "@/lib/deep";
 import { entitlements, anonymousContext } from "@/lib/entitlements";
 import type { CountrySummary } from "@/lib/countries";
 import type { ChoroplethMetric } from "@/lib/choropleth";
-import { metricValue } from "@/lib/choropleth";
+import { formatMetricValue, defaultMapYear } from "@/lib/choropleth";
 
 type CompareTrayProps = {
   compareIsos: string[];
   countries: CountrySummary[];
   metric: ChoroplethMetric;
+  year?: number;
   onSelect: (isoA3: string) => void;
   onRemove: (isoA3: string) => void;
   onClear: () => void;
 };
 
-function formatValue(n: number, metric: ChoroplethMetric, locale: string) {
-  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
-  if (metric === "gdpPerCapita") {
-    return new Intl.NumberFormat(loc, {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(n);
-  }
-  if (metric === "cpi") {
-    return `${new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(n)}%`;
-  }
-  return new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(n);
-}
-
 export function CompareTray({
   compareIsos,
   countries,
   metric,
+  year,
   onSelect,
   onRemove,
   onClear,
@@ -45,6 +33,7 @@ export function CompareTray({
   const tMetrics = useTranslations("metrics");
   const locale = useLocale();
   const limit = entitlements.compare.limit(anonymousContext());
+  const mapYear = year ?? defaultMapYear(metric);
 
   if (compareIsos.length === 0) return null;
 
@@ -54,7 +43,8 @@ export function CompareTray({
         <div>
           <p className="text-sm font-semibold text-zinc-50">{t("title")}</p>
           <p className="text-[11px] text-zinc-500">
-            {t("slots", { count: compareIsos.length, limit })} · {tMetrics(metric)}
+            {t("slots", { count: compareIsos.length, limit })} ·{" "}
+            {tMetrics(metric as "gdpPerCapitaUsd")}
           </p>
         </div>
         <Button type="button" size="sm" variant="ghost" onClick={onClear}>
@@ -70,8 +60,7 @@ export function CompareTray({
               ? summary.nameZh
               : summary.nameEn
             : iso;
-          const economy = getCountryEconomy(iso);
-          const value = metricValue(economy, metric);
+          const value = choroplethValueForMetric(iso, metric, mapYear);
 
           return (
             <li
@@ -87,7 +76,7 @@ export function CompareTray({
                   {name}
                 </span>
                 <span className="font-mono text-xs tabular-nums text-emerald-300/90">
-                  {formatValue(value, metric, locale)}
+                  {value != null ? formatMetricValue(metric, value, locale) : "—"}
                 </span>
               </button>
               <button
@@ -102,6 +91,15 @@ export function CompareTray({
           );
         })}
       </ul>
+
+      {compareIsos.length >= 2 && (
+        <Link
+          href={`/compare?c=${compareIsos.join(",")}`}
+          className="mt-3 block w-full rounded-md bg-sky-600/80 py-2 text-center text-sm font-medium text-white hover:bg-sky-500"
+        >
+          {t("openStudio")}
+        </Link>
+      )}
 
       <p className="mt-2 text-[10px] text-zinc-600">
         {t("limitHint", { limit })}

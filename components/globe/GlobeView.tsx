@@ -25,6 +25,7 @@ type GlobeViewProps = {
   selectedIsoA3: string | null;
   compareIsos: string[];
   metric: ChoroplethMetric;
+  year?: number;
   onCountriesLoaded: (countries: CountrySummary[]) => void;
   onSelectCountry: (payload: {
     isoA3: string;
@@ -39,6 +40,7 @@ export function GlobeView({
   selectedIsoA3,
   compareIsos,
   metric,
+  year,
   onCountriesLoaded,
   onSelectCountry,
 }: GlobeViewProps) {
@@ -55,9 +57,9 @@ export function GlobeView({
     () =>
       features.map((f) => ({
         ...f,
-        __paint: `${metric}:${selectedIsoA3}:${compareIsos.join(",")}`,
+        __paint: `${metric}:${year ?? ""}:${selectedIsoA3}:${compareIsos.join(",")}`,
       })),
-    [features, metric, selectedIsoA3, compareIsos],
+    [features, metric, year, selectedIsoA3, compareIsos],
   );
 
   useEffect(() => {
@@ -95,7 +97,7 @@ export function GlobeView({
             const iso = resolveIsoA3(
               (d as CountryFeature).properties || {},
             );
-            return colorForMetric(iso, metric, selectedIsoA3, compareIsos);
+            return colorForMetric(iso, metric, selectedIsoA3, compareIsos, year);
           }}
           polygonSideColor={() => "rgba(15, 23, 42, 0.25)"}
           polygonStrokeColor={() => "rgba(226, 232, 240, 0.35)"}

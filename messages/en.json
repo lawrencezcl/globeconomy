@@ -15,20 +15,83 @@
     "noResults": "No matching countries"
   },
   "globe": {
-    "hint": "Drag to rotate · Click a country for details",
-    "loading": "Loading globe…"
+    "hint": "Drag to rotate · Click a country · Add to compare",
+    "loading": "Loading globe…",
+    "rankings": "Rankings",
+    "insights": "Insights",
+    "analyzePrompt": "Select a country on the globe, then open Analyze again—or use “Open workbench” in the preview panel."
+  },
+  "modes": {
+    "explore": "Explore",
+    "analyze": "Analyze"
+  },
+  "yearScrubber": {
+    "play": "Play years",
+    "pause": "Pause",
+    "scrubLabel": "Map year"
   },
   "metrics": {
     "label": "Map metric",
-    "gdpPerCapita": "GDP / capita",
+    "gdpPerCapitaUsd": "GDP / capita",
+    "gdpPerCapitaPppUsd": "GDP / capita PPP",
+    "gdpUsd": "GDP total",
+    "gdpGrowthPct": "GDP growth",
+    "cpiInflationPct": "CPI inflation",
     "priceLevel": "Price level",
+    "unemploymentPct": "Unemployment",
+    "laborForceParticipationPct": "Labor participation",
+    "tradePctGdp": "Trade openness",
+    "currentAccountPctGdp": "Current account",
+    "gniPerCapitaUsd": "GNI / capita",
+    "lifeExpectancy": "Life expectancy",
+    "gdpPerCapita": "GDP / capita",
     "gdp": "GDP total",
     "cpi": "CPI inflation",
     "legendLow": "Low",
     "legendHigh": "High"
   },
+  "rankings": {
+    "top": "Top 10",
+    "bottom": "Bottom 10",
+    "noData": "No ranking data for this metric and year."
+  },
+  "insights": {
+    "heading": "Preset lenses",
+    "livingStandardsPpp": {
+      "title": "Living standards (PPP)",
+      "description": "Color the globe by GDP per capita at purchasing power parity—who enjoys the highest real incomes?"
+    },
+    "inflationHeat": {
+      "title": "Inflation heat map",
+      "description": "See where consumer prices rose fastest in the latest WDI year—useful context before comparing affordability."
+    },
+    "priceLevelVsUsa": {
+      "title": "Price level vs benchmark set",
+      "description": "Load derived price levels and pin USA, China, Germany, India, and Brazil in the compare tray."
+    },
+    "laborMarketStress": {
+      "title": "Labor market stress",
+      "description": "Map unemployment rates and jump into national workbench labor tabs where data exist."
+    },
+    "externalBalance": {
+      "title": "External balances",
+      "description": "Current account balances as a share of GDP—surpluses vs deficits across the world economy."
+    },
+    "tradeOpenness": {
+      "title": "Trade openness",
+      "description": "Exports plus imports relative to GDP—small open economies stand out on the choropleth."
+    },
+    "longevityDevelopment": {
+      "title": "Longevity & development",
+      "description": "Life expectancy at birth as a human-development lens alongside income metrics."
+    },
+    "growthMomentum": {
+      "title": "Growth momentum",
+      "description": "Real GDP growth in the latest year—pair with the year scrubber to scan the 2000s."
+    }
+  },
   "panel": {
-    "title": "Country details",
+    "title": "Country preview",
     "close": "Close",
     "iso": "ISO",
     "gdp": "GDP (USD bn)",
@@ -36,6 +99,8 @@
     "cpi": "CPI inflation (%)",
     "priceLevel": "Price level index",
     "year": "Data year",
+    "percentile": "World percentile (GDP/cap): {value}",
+    "openWorkbench": "Open workbench",
     "mockNote": "Macro figures from a World Bank WDI snapshot. Price level is a derived GDP pc USD/PPP index (not official ICP World=100); missing values fall back to mock.",
     "membershipNote": "City-level cost of living and other premium features will use membership gates (see lib/entitlements.ts).",
     "addCompare": "Add to compare",
@@ -48,6 +113,77 @@
     "empty": "Select countries and add them to compare",
     "slots": "{count} / {limit}",
     "clear": "Clear",
-    "limitHint": "Free plan: up to {limit} countries"
+    "limitHint": "Free plan: up to {limit} countries",
+    "openStudio": "Open Compare Studio"
+  },
+  "workbench": {
+    "notFound": "Country not found in deep dataset.",
+    "backExplore": "Back to globe",
+    "openCompare": "Compare this country",
+    "tabs": {
+      "overview": "Overview",
+      "series": "Time series",
+      "prices": "Prices",
+      "labor": "Labor",
+      "external": "External",
+      "sources": "Sources"
+    },
+    "overviewNarrative": "{name} at a glance",
+    "overviewCta": "{name} ranks around the {percentile}th percentile worldwide on GDP per capita in the selected year—open Prices for structure or Series for history.",
+    "macroSection": "Macro",
+    "priceSection": "Price level",
+    "seriesHint": "Select up to two indicators to overlay on the chart.",
+    "forecastNote": "Dashed segments mark forecast stubs where present—not official IMF projections.",
+    "priceDisclaimer": "Category bars use illustrative proxies derived from the national price level unless marked as official ICP. Do not treat them as World Bank ICP World=100 tables.",
+    "sourcesIntro": "GlobeConomy Deep MVP pulls national series and snapshots from:",
+    "noData": "No data",
+    "percentile": "World p{value}",
+    "icpEmpty": "Fewer than four price categories available for this country.",
+    "icp": {
+      "food": "Food & beverages",
+      "housing": "Housing & utilities",
+      "transport": "Transport",
+      "health": "Health",
+      "education": "Education"
+    },
+    "metrics": {
+      "gdpPerCapitaUsd": "GDP per capita (USD)",
+      "gdpPerCapitaPppUsd": "GDP per capita (PPP USD)",
+      "gdpUsd": "GDP (current USD)",
+      "gdpGrowthPct": "GDP growth (%)",
+      "cpiInflationPct": "CPI inflation (%)",
+      "priceLevel": "Price level (proxy)",
+      "unemploymentPct": "Unemployment (%)",
+      "laborForceParticipationPct": "Labor force participation (%)",
+      "tradePctGdp": "Trade (% of GDP)",
+      "currentAccountPctGdp": "Current account (% GDP)",
+      "gniPerCapitaUsd": "GNI per capita (USD)"
+    }
+  },
+  "compareStudio": {
+    "title": "Compare Studio",
+    "empty": "Add countries from the globe compare tray or open a shared link with ?c=ISO1,ISO2.",
+    "backExplore": "Back to globe",
+    "slots": "{count} of {limit} countries",
+    "limitExceeded": "Your link lists more countries than the Free plan allows ({limit}). Showing the first slots only.",
+    "copyLink": "Copy share link",
+    "copied": "Copied",
+    "metric": "Metric",
+    "priceStructure": "Price structure (proxy categories)",
+    "icp": {
+      "food": "Food",
+      "housing": "Housing",
+      "transport": "Transport",
+      "health": "Health",
+      "education": "Education"
+    },
+    "metrics": {
+      "gdpPerCapitaUsd": "GDP / capita",
+      "gdpGrowthPct": "Growth",
+      "cpiInflationPct": "Inflation",
+      "priceLevel": "Price level",
+      "unemploymentPct": "Unemployment",
+      "tradePctGdp": "Trade"
+    }
   }
 }

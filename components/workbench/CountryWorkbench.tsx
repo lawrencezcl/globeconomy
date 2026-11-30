@@ -1,0 +1,386 @@
+"use client";
+
+import { useMemo, useState, type ReactNode } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  getDeepCountry,
+  getDeepMeta,
+  getIcpCategories,
+  getSeries,
+  getWorldPercentile,
+  getValueAtYear,
+  type MetricId,
+} from "@/lib/deep";
+import { SeriesChart, type SeriesLine } from "@/components/charts/SeriesChart";
+import { Sparkline } from "@/components/charts/Sparkline";
+import { cn } from "@/lib/utils";
+
+type TabId =
+  | "overview"
+  | "series"
+  | "prices"
+  | "labor"
+  | "external"
+  | "sources";
+
+const TAB_IDS: TabId[] = [
+  "overview",
+  "series",
+  "prices",
+  "labor",
+  "external",
+  "sources",
+];
+
+const OVERVIEW_METRICS: MetricId[] = [
+  "gdpPerCapitaUsd",
+  "gdpPerCapitaPppUsd",
+  "gdpGrowthPct",
+  "cpiInflationPct",
+  "priceLevel",
+  "unemploymentPct",
+];
+
+const SERIES_OPTIONS: MetricId[] = [
+  "gdpPerCapitaUsd",
+  "gdpGrowthPct",
+  "cpiInflationPct",
+  "priceLevel",
+  "tradePctGdp",
+  "unemploymentPct",
+];
+
+const LINE_COLORS = ["#38bdf8", "#34d399"];
+
+type CountryWorkbenchProps = {
+  iso: string;
+  initialTab?: TabId;
+};
+
+export function CountryWorkbench({ iso, initialTab = "overview" }: CountryWorkbenchProps) {
+  const t = useTranslations("workbench");
+  const locale = useLocale();
+  const country = getDeepCountry(iso);
+  const [tab, setTab] = useState<TabId>(initialTab);
+  const [seriesPick, setSeriesPick] = useState<MetricId[]>([
+    "gdpPerCapitaUsd",
+    "cpiInflationPct",
+  ]);
+
+  const latestYear = country?.year ?? 2024;
+
+  const seriesLines: SeriesLine[] = useMemo(() => {
+    return seriesPick.slice(0, 2).map((metricId, i) => ({
+      id: metricId,
+      label: t(`metrics.${metricId}` as "metrics.gdpPerCapitaUsd"),
+      color: LINE_COLORS[i] ?? "#a78bfa",
+      data: getSeries(iso, metricId),
+    }));
+  }, [seriesPick, iso, t]);
+
+  if (!country) {
+    return (
+      <h1 className="text-lg text-zinc-300">{t("notFound")}</h1>
+    );
+  }
+
+  const icp = getIcpCategories(iso);
+  const proxyDisclaimer = icp.some((c) => c.kind !== "icp_official");
+  const meta = getDeepMeta();
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
+        <div>
+          <Link
+            href="/"
+            className="mb-2 inline-flex items-center gap-1 text-sm text-sky-400 hover:text-sky-300"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {t("backExplore")}
+          </Link>
+          <h1 className="text-2xl font-semibold text-zinc-50">{country.name}</h1>
+          <p className="font-mono text-sm text-zinc-500">{country.iso3}</p>
+        </div>
+        <Link href={`/compare?c=${country.iso3}`}>
+          <Button type="button" variant="secondary" size="sm">
+            {t("openCompare")}
+          </Button>
+        </Link>
+      </header>
+
+      <nav
+        className="flex flex-wrap gap-1 border-b border-white/5 pb-2"
+        role="tablist"
+      >
+        {TAB_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-sm transition",
+              tab === id
+                ? "bg-sky-500/20 text-sky-200"
+                : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200",
+            )}
+            onClick={() => setTab(id)}
+          >
+            {t(`tabs.${id}`)}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "overview" && (
+        <OverviewTab
+          iso={iso}
+          country={country}
+          latestYear={latestYear}
+          locale={locale}
+        />
+      )}
+
+      {tab === "series" && (
+        <section className="space-y-4">
+          <p className="text-sm text-zinc-400">{t("seriesHint")}</p>
+          <div className="flex flex-wrap gap-2">
+            {SERIES_OPTIONS.map((m) => {
+              const on = seriesPick.includes(m);
+              return (
+                <Button
+                  key={m}
+                  type="button"
+                  size="sm"
+                  variant={on ? "default" : "ghost"}
+                  disabled={!on && seriesPick.length >= 2}
+                  onClick={() =>
+                    setSeriesPick((prev) =>
+                      on ? prev.filter((x) => x !== m) : [...prev, m].slice(-2),
+                    )
+                  }
+                >
+                  {t(`metrics.${m}` as "metrics.gdpPerCapitaUsd")}
+                </Button>
+              );
+            })}
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-white/10 bg-black/30 p-4">
+            <SeriesChart lines={seriesLines} className="w-full max-w-full" />
+          </div>
+          <p className="text-xs text-zinc-500">{t("forecastNote")}</p>
+        </section>
+      )}
+
+      {tab === "prices" && (
+        <section className="space-y-4">
+          <IcpBars categories={icp} locale={locale} />
+          {proxyDisclaimer && (
+            <p className="rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-100/90">
+              {t("priceDisclaimer")}
+            </p>
+          )}
+        </section>
+      )}
+
+      {tab === "labor" && (
+        <KpiGrid
+          iso={iso}
+          year={latestYear}
+          metrics={[
+            "unemploymentPct",
+            "laborForceParticipationPct",
+            "gniPerCapitaUsd",
+            "gdpPerCapitaUsd",
+          ]}
+          locale={locale}
+        />
+      )}
+
+      {tab === "external" && (
+        <KpiGrid
+          iso={iso}
+          year={latestYear}
+          metrics={["tradePctGdp", "currentAccountPctGdp", "gdpGrowthPct"]}
+          locale={locale}
+        />
+      )}
+
+      {tab === "sources" && (
+        <section className="space-y-4 text-sm text-zinc-300">
+          <p>{t("sourcesIntro")}</p>
+          <ul className="list-disc space-y-2 pl-5 text-zinc-400">
+            {meta.sources.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ul>
+          <p className="text-xs leading-relaxed text-zinc-500">
+            {meta.priceLevelNote}
+          </p>
+          <p className="text-xs leading-relaxed text-zinc-500">
+            {meta.disclaimer}
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function OverviewTab({
+  iso,
+  country,
+  latestYear,
+  locale,
+}: {
+  iso: string;
+  country: NonNullable<ReturnType<typeof getDeepCountry>>;
+  latestYear: number;
+  locale: string;
+}) {
+  const t = useTranslations("workbench");
+  const macroIds: MetricId[] = [
+    "gdpPerCapitaUsd",
+    "gdpGrowthPct",
+    "cpiInflationPct",
+    "gdpUsd",
+  ];
+  const priceIds: MetricId[] = ["priceLevel", "gdpPerCapitaPppUsd"];
+
+  const pct = getWorldPercentile(iso, "gdpPerCapitaUsd", latestYear);
+
+  return (
+    <CardSection title={t("overviewNarrative", { name: country.name })}>
+      <p className="mb-4 text-sm leading-relaxed text-zinc-300">
+        {t("overviewCta", {
+          name: country.name,
+          percentile: pct != null ? pct : "—",
+        })}
+      </p>
+      <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
+        {t("macroSection")}
+      </h3>
+      <KpiGrid iso={iso} year={latestYear} metrics={macroIds} locale={locale} />
+      <h3 className="mb-2 mt-6 text-xs font-medium uppercase tracking-wider text-zinc-500">
+        {t("priceSection")}
+      </h3>
+      <KpiGrid iso={iso} year={latestYear} metrics={priceIds} locale={locale} />
+    </CardSection>
+  );
+}
+
+function KpiGrid({
+  iso,
+  year,
+  metrics,
+  locale,
+}: {
+  iso: string;
+  year: number;
+  metrics: MetricId[];
+  locale: string;
+}) {
+  const t = useTranslations("workbench");
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {metrics.map((metricId) => {
+        const v = getValueAtYear(iso, metricId, year);
+        const pct = getWorldPercentile(iso, metricId, year);
+        const spark = getSeries(iso, metricId);
+        return (
+          <div
+            key={metricId}
+            className="rounded-lg border border-white/10 bg-white/5 p-3"
+          >
+            <p className="text-xs text-zinc-500">{t(`metrics.${metricId}` as "metrics.gdpPerCapitaUsd")}</p>
+            <p className="font-mono text-lg tabular-nums text-zinc-50">
+              {v != null ? formatKpi(metricId, v, locale) : t("noData")}
+            </p>
+            {pct != null && (
+              <span className="mt-1 inline-block rounded bg-sky-500/15 px-2 py-0.5 text-[10px] text-sky-300">
+                {t("percentile", { value: pct })}
+              </span>
+            )}
+            <Sparkline data={spark} className="mt-2 opacity-80" />
+            <p className="mt-1 text-[10px] text-zinc-600">{year}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function IcpBars({
+  categories,
+  locale,
+}: {
+  categories: ReturnType<typeof getIcpCategories>;
+  locale: string;
+}) {
+  const t = useTranslations("workbench");
+  if (categories.length < 4) {
+    return <p className="text-sm text-zinc-500">{t("icpEmpty")}</p>;
+  }
+  const max = Math.max(...categories.map((c) => c.value), 100);
+  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
+  return (
+    <ul className="space-y-3">
+      {categories.map((cat) => (
+        <li key={cat.id}>
+          <div className="mb-1 flex justify-between text-sm">
+            <span className="text-zinc-200">{t(`icp.${cat.id}` as "icp.food")}</span>
+            <span className="font-mono text-zinc-400 tabular-nums">
+              {new Intl.NumberFormat(loc, { maximumFractionDigits: 0 }).format(cat.value)}
+            </span>
+          </div>
+          <div className="h-2 overflow-hidden rounded bg-zinc-800">
+            <div
+              className="h-full rounded bg-sky-500/70"
+              style={{ width: `${(cat.value / max) * 100}%` }}
+            />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CardSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-lg border border-white/10 bg-black/20 p-4">
+      <h2 className="mb-3 text-base font-medium text-zinc-100">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function formatKpi(metricId: MetricId, v: number, locale: string): string {
+  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
+  if (metricId === "gdpUsd") {
+    return new Intl.NumberFormat(loc, {
+      style: "currency",
+      currency: "USD",
+      notation: "compact",
+      maximumFractionDigits: 2,
+    }).format(v);
+  }
+  if (metricId.includes("PerCapita") || metricId === "gniPerCapitaUsd") {
+    return new Intl.NumberFormat(loc, {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 0,
+    }).format(v);
+  }
+  if (metricId.includes("Pct")) {
+    return `${new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(v)}%`;
+  }
+  return new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(v);
+}
