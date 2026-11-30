@@ -29,6 +29,8 @@ type CountryFeature = Feature<Geometry, CountryFeatureProperties>;
 type GlobeViewProps = {
   locale: string;
   selectedIsoA3: string | null;
+  /** Latest simulated pulse country — brief map highlight (demo SSE). */
+  pulseHighlightIso?: string | null;
   compareIsos: string[];
   metric: ChoroplethMetric;
   year?: number;
@@ -46,6 +48,7 @@ type GlobeViewProps = {
 export function GlobeView({
   locale,
   selectedIsoA3,
+  pulseHighlightIso = null,
   compareIsos,
   metric,
   year,
@@ -109,13 +112,14 @@ export function GlobeView({
     () =>
       features.map((f) => ({
         ...f,
-        __paint: `${metric}:${year ?? ""}:${selectedIsoA3}:${compareIsos.join(",")}:${heartbeatEnabled}:${Math.floor(pulsePhase * 10)}:${constellationEnabled}`,
+        __paint: `${metric}:${year ?? ""}:${selectedIsoA3}:${pulseHighlightIso}:${compareIsos.join(",")}:${heartbeatEnabled}:${Math.floor(pulsePhase * 10)}:${constellationEnabled}`,
       })),
     [
       features,
       metric,
       year,
       selectedIsoA3,
+      pulseHighlightIso,
       compareIsos,
       heartbeatEnabled,
       pulsePhase,
@@ -180,6 +184,7 @@ export function GlobeView({
               selectedIsoA3,
               compareIsos,
               year,
+              pulseHighlightIso,
             );
             if (heartbeatEnabled) {
               const pf = pulseFactor(iso, pulsePhase, year, reducedMotion);
@@ -205,6 +210,7 @@ export function GlobeView({
             if (constellationEnabled) return 0.002;
             let alt = 0.004;
             if (iso === selectedIsoA3) alt = 0.014;
+            else if (pulseHighlightIso && iso === pulseHighlightIso) alt = 0.012;
             else if (compareIsos.includes(iso)) alt = 0.01;
             if (heartbeatEnabled) {
               const pf = pulseFactor(iso, pulsePhase, year, reducedMotion);

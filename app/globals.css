@@ -143,6 +143,15 @@ body::after {
   }
 }
 
+@keyframes live-ticker-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 @keyframes shimmer-sweep {
   0% {
     background-position: 200% center;
@@ -172,8 +181,9 @@ body::after {
   .motion-safe\:animate-fade-in,
   .motion-safe\:animate-slide-up,
   .motion-safe\:animate-slide-down,
-  .animate-marquee {
-    animation: none;
+  .animate-marquee,
+  .live-ticker-track {
+    animation: none !important;
   }
 }
 

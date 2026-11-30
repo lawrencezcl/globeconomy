@@ -1,4 +1,14 @@
 {
+  "live": {
+    "demoBadge": "Demo pulse",
+    "tickerLabel": "Simulated live economic pulse ticker",
+    "releaseToast": "Simulated data release",
+    "simulatedNote": "Demo realtime over WDI snapshot—not live market data.",
+    "tickShort": "Tick",
+    "releaseShort": "Release",
+    "insightShort": "Insight",
+    "reconnecting": "Reconnecting…"
+  },
   "meta": {
     "title": "GlobeConomy — globeconomy.world",
     "description": "Explore GDP, inflation, and price levels on a 3D globe at globeconomy.world"
