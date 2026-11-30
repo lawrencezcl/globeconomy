@@ -1,4 +1,28 @@
 {
+  "living": {
+    "openLivingNow": "实时生活看板",
+    "boardTitleCountry": "生活标准 — {name}",
+    "boardTitleWorld": "全球生活标准",
+    "boardSubtitle": "Deep WDI 快照对比实时环境信号—每项均标注来源与局限。",
+    "selectCountryHint": "在地球上选中国家以查看首都天气、汇率、地震与新闻提要。",
+    "radarTitle": "多维雷达",
+    "radarYear": "WDI {year} 年",
+    "radarHonesty": "在深数据集各国 min–max 归一化；失业与价格水平反向，外圈代表更优。",
+    "legendWorld": "全球中位数",
+    "legendCountry": "所选国家",
+    "worldModeHint": "全球中位数轮廓—选中国家可叠加对比。",
+    "realtimeTitle": "实时维度",
+    "loading": "正在拉取 Open-Meteo、Frankfurter、USGS、BBC…",
+    "loadError": "实时卡片刷新失败—仅显示雷达。",
+    "chipWeather": "首都天气",
+    "chipFx": "汇率（{currency}）",
+    "fxUnavailable": "无货币映射",
+    "fxUnavailableHonesty": "ISO→货币不在硬编码表内—诚实跳过 FX。",
+    "chipQuakes": "地震 proximity",
+    "quakesSub": "1500 公里内 M4+ · 24 小时",
+    "chipNews": "BBC 提及",
+    "newsNone": "最新 RSS 中无英文标题匹配。"
+  },
   "live": {
     "demoBadge": "演示脉冲",
     "tickerLabel": "模拟 live 经济脉冲滚动条",

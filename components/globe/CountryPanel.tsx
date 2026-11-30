@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { LivingBoard } from "@/components/live/LivingBoard";
 import {
   Sheet,
   SheetContent,
@@ -70,6 +72,8 @@ export function CountryPanel({
   metric,
 }: CountryPanelProps) {
   const t = useTranslations("panel");
+  const tLiving = useTranslations("living");
+  const [livingOpen, setLivingOpen] = useState(false);
   const locale = useLocale();
   const ctx = anonymousContext();
   const limit = entitlements.compare.limit(ctx);
@@ -121,6 +125,15 @@ export function CountryPanel({
             })}
             <MetricRow label={t("year")} value={String(year)} />
 
+            <Button
+              type="button"
+              className="w-full border-sky-500/30 bg-sky-950/40 text-sky-100 shadow-[0_0_20px_-8px_rgba(56,189,248,0.5)] hover:bg-sky-900/50"
+              variant="outline"
+              onClick={() => setLivingOpen(true)}
+            >
+              {tLiving("openLivingNow")}
+            </Button>
+
             <Link href={`/c/${isoA3}`} className="block">
               <Button type="button" className="w-full" variant="default">
                 {t("openWorkbench")}
@@ -161,6 +174,13 @@ export function CountryPanel({
           </div>
         )}
       </SheetContent>
+      <LivingBoard
+        open={livingOpen}
+        onOpenChange={setLivingOpen}
+        isoA3={isoA3}
+        countryName={countryName}
+        side={side === "bottom" ? "bottom" : "right"}
+      />
     </Sheet>
   );
 }

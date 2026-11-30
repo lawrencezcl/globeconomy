@@ -1,4 +1,28 @@
 {
+  "living": {
+    "openLivingNow": "Living now",
+    "boardTitleCountry": "Living standards — {name}",
+    "boardTitleWorld": "World living standards",
+    "boardSubtitle": "Deep WDI snapshot vs live ambient signals—every chip is labeled.",
+    "selectCountryHint": "Select a country on the globe for capital weather, FX, quakes, and news chips.",
+    "radarTitle": "Multi-dimension radar",
+    "radarYear": "WDI year {year}",
+    "radarHonesty": "Normalized min–max across deep countries; unemployment & price level inverted so outward is better.",
+    "legendWorld": "World median",
+    "legendCountry": "Selected country",
+    "worldModeHint": "World median profile—select a country to overlay.",
+    "realtimeTitle": "Realtime dimensions",
+    "loading": "Pulling Open-Meteo, Frankfurter, USGS, BBC…",
+    "loadError": "Could not refresh live chips—showing radar only.",
+    "chipWeather": "Capital weather",
+    "chipFx": "FX ({currency})",
+    "fxUnavailable": "No currency map",
+    "fxUnavailableHonesty": "ISO→currency not in our hardcoded table—FX chip skipped honestly.",
+    "chipQuakes": "Seismic proximity",
+    "quakesSub": "M4+ within 1500 km · 24h",
+    "chipNews": "BBC mentions",
+    "newsNone": "No English headline match in latest RSS pull."
+  },
   "live": {
     "demoBadge": "Demo pulse",
     "tickerLabel": "Simulated live economic pulse ticker",
