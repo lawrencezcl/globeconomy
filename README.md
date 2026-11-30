@@ -10,10 +10,12 @@
 
 | 文档 | 内容 |
 |------|------|
-| [`docs/REQUIREMENTS.md`](./docs/REQUIREMENTS.md) | 总需求 v1.1 |
+| [`docs/REQUIREMENTS.md`](./docs/REQUIREMENTS.md) | **总需求 v2.0（深度工作台规格）** |
 | [`docs/I18N.md`](./docs/I18N.md) | 多语言架构 |
 | [`docs/MEMBERSHIP.md`](./docs/MEMBERSHIP.md) | 会员与收费 |
 | [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) | Cloudflare + GitHub |
+
+> v0.1 地球点选原型仅作技术验证；产品主目标是 **Deep MVP**：国家工作台、时间序列、ICP 价格结构、对比工作室、榜单与 Insights。
 
 ## 本地运行
 
