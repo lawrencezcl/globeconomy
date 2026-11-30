@@ -16,8 +16,8 @@ export function MiniSpark({
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || 1;
-  const w = 56;
-  const h = 18;
+  const w = 40;
+  const h = 14;
   const pts = values
     .map((v, i) => {
       const x = (i / (values.length - 1)) * w;

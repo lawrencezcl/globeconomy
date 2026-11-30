@@ -445,8 +445,8 @@ function ExplorerView() {
 
       <div
         className={cn(
-          "pointer-events-none absolute left-3 z-40 flex flex-col gap-2 sm:left-4",
-          selectedIsoA3 ? "top-[7.75rem]" : "top-[4.5rem]",
+          // Keep a stable top so Markets / year controls do not jump when a country is selected
+          "pointer-events-none absolute left-3 top-[7.75rem] z-40 flex flex-col gap-2 sm:left-4",
         )}
       >
         <div className="pointer-events-auto glass-panel-subtle flex p-1">

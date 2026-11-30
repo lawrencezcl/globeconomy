@@ -54,8 +54,8 @@ export const MARKET_REGIONS: RegionBundle[] = [
       { symbol: "PLN", name: "USD/PLN", kind: "fx" },
     ],
     bonds: [
-      { symbol: "^TNX", name: "US 10Y yield (ref)", kind: "bond" },
-      { symbol: "^TYX", name: "US 30Y yield (ref)", kind: "bond" },
+      { symbol: "^TNX", name: "US 10Y (global ref)", kind: "bond" },
+      { symbol: "^TYX", name: "US 30Y (global ref)", kind: "bond" },
     ],
   },
   {
@@ -75,8 +75,8 @@ export const MARKET_REGIONS: RegionBundle[] = [
       { symbol: "INR", name: "USD/INR", kind: "fx" },
     ],
     bonds: [
-      { symbol: "^TNX", name: "US 10Y yield (ref)", kind: "bond" },
-      { symbol: "^FVX", name: "US 5Y yield (ref)", kind: "bond" },
+      { symbol: "^TNX", name: "US 10Y (global ref)", kind: "bond" },
+      { symbol: "^FVX", name: "US 5Y (global ref)", kind: "bond" },
     ],
   },
   {
@@ -93,8 +93,8 @@ export const MARKET_REGIONS: RegionBundle[] = [
       { symbol: "JPY", name: "USD/JPY", kind: "fx" },
     ],
     bonds: [
-      { symbol: "^TNX", name: "US 10Y yield (ref)", kind: "bond" },
-      { symbol: "^TYX", name: "US 30Y yield (ref)", kind: "bond" },
+      { symbol: "^TNX", name: "US 10Y (global ref)", kind: "bond" },
+      { symbol: "^TYX", name: "US 30Y (global ref)", kind: "bond" },
     ],
   },
 ];

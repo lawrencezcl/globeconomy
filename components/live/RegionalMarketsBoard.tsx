@@ -80,8 +80,8 @@ function QuoteRow({
   const up = (delta ?? 0) >= 0;
   const change = showChange ? formatChange(q) : null;
   return (
-    <li className="border-b border-white/6 py-1.5 last:border-0">
-      <div className="flex items-baseline justify-between gap-2">
+    <li className="min-w-0 border-b border-white/6 py-1.5 last:border-0">
+      <div className="flex min-w-0 items-baseline justify-between gap-2">
         <span className="truncate text-[11px] text-zinc-300" title={q.name}>
           {q.name}
         </span>
@@ -91,27 +91,25 @@ function QuoteRow({
           </span>
         ) : null}
       </div>
-      <div className="mt-0.5 flex items-center justify-between gap-2 tabular-nums">
-        <span className="font-medium text-white">
+      <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+        <span className="min-w-0 shrink font-medium text-white">
           <FlipValue value={formatQuotePrice(q)} />
         </span>
-        <div className="flex items-center gap-1.5">
-          {q.spark && q.spark.length >= 2 ? (
-            <MiniSpark values={q.spark} up={up} />
-          ) : null}
-          {change ? (
-            <span
-              className={cn(
-                "text-[11px] font-medium",
-                up ? "text-emerald-400" : "text-rose-400",
-              )}
-            >
-              {change}
-            </span>
-          ) : showChange ? (
-            <span className="text-[10px] text-zinc-500">—</span>
-          ) : null}
-        </div>
+        {change ? (
+          <span
+            className={cn(
+              "shrink-0 text-[10px] font-medium",
+              up ? "text-emerald-400" : "text-rose-400",
+            )}
+          >
+            {change}
+          </span>
+        ) : showChange ? (
+          <span className="text-[10px] text-zinc-500">—</span>
+        ) : null}
+        {q.spark && q.spark.length >= 2 ? (
+          <MiniSpark values={q.spark} up={up} className="ml-auto" />
+        ) : null}
       </div>
     </li>
   );
@@ -305,7 +303,9 @@ export function RegionalMarketsBoard({
 
       <div
         className={cn(
-          "flex flex-col gap-3 sm:flex-row",
+          "flex min-w-0 flex-col gap-3 overflow-x-hidden",
+          // Dock is narrow — stack columns; floating panel can use a row
+          !embedded && "sm:flex-row",
           embedded ? "min-h-0" : "flex-1 overflow-y-auto px-3.5 py-3",
         )}
       >
@@ -338,6 +338,7 @@ export function RegionalMarketsBoard({
             <span className="ml-2 text-amber-300/90">({t("stale")})</span>
           ) : null}
           <p className="mt-1 text-zinc-500">{t("sessionNote")}</p>
+          <p className="mt-1 text-amber-200/75">{t("bondsNote")}</p>
           <p className="mt-1 text-amber-200/75">{t("fxNote")}</p>
         </footer>
       ) : null}
