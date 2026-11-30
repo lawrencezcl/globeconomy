@@ -67,8 +67,15 @@ URL 状态：`?metric=&year=&compare=`
 
 ## 生产部署（摘要）
 
-1. 将仓库放到 **GitHub**  
-2. `npx vinext check` → `npx vinext init`  
-3. Workers Builds 连接仓库，或 `npx @vinext/cloudflare deploy`  
+- **GitHub：** https://github.com/lawrencezcl/globeconomy  
+- **Workers：** https://globeconomy.lawrencezcl.workers.dev  
+- **自定义域：** `globeconomy.world`（需把 zone 挂到同一 Cloudflare 账号后再绑 Workers 自定义域）
+
+本地一键部署：
+
+```bash
+npm run build:vinext
+npm run deploy:vinext
+```
 
 细节见 [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md)。
