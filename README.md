@@ -52,6 +52,9 @@ URL 状态：`?metric=&year=&compare=`
 - **⌘K** 命令面板；玻璃 HUD + KPI 动效条
 - **Demo live pulse** SSE ticker（`/api/pulse`）+ 国家高亮
 - **World Heartbeat** 模式；点品牌名 5 次解锁 **Constellation** 弧线彩蛋
+- **Live Ops**：Frankfurter FX · USGS 地震 · Open-Meteo · BBC 新闻 · ISS（`/api/live`）
+- **Cinema 层**：地震/天气/ISS 地球点位 + NASA GIBS 卫星 + 城市摄像头舱
+- **Living now**：生活水平雷达 + 首都天气/汇率/震区/新闻切片
 - 数据：`data/deep.json`（WDI 2000–2025 序列，218 国）
 
 刷新深数据：`npm run data:deep`（无需 API key）。请勿将任何 API key 写入仓库。
