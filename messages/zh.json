@@ -268,7 +268,29 @@
       "tradePctGdp": "贸易"
     }
   },
+  "financeNews": {
+    "tabNews": "财经",
+    "loading": "正在拉取商业 RSS 并生成日程参考…",
+    "loadError": "财经资讯面板暂不可用，请稍后重试。",
+    "honestyRss": "标题来自公开 RSS（BBC 商业、CNBC、FT、Reuters 等，能连上即用）—非交易终端。",
+    "honestyCalendar": "宏观日期为常见发布节奏的 weekday 估算 + 官方链接，非 Investing.com 抓取或实时经济日历。",
+    "eventsTitle": "事件与宏观日程参考",
+    "eventsEmpty": "当前窗口内无日程项。",
+    "headlinesTitle": "分区商业头条",
+    "scheduleGuide": "参考",
+    "marketMoving": "冲击市场",
+    "officialLink": "官方",
+    "regionEmpty": "该分区暂无标题。",
+    "sourcesOk": "已连接：{list}",
+    "sourcesSkip": "已跳过（不可达）：{list}",
+    "region_us": "美国",
+    "region_eu": "欧洲",
+    "region_asia": "亚洲",
+    "region_china": "中国",
+    "region_global": "全球"
+  },
   "liveOps": {
+    "tabFeeds": "馈送",
     "toggle": "Live Ops",
     "title": "Live Ops 实况",
     "close": "关闭 Live Ops",

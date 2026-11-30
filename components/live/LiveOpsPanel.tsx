@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Radio, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import type {
   WeatherSnapshot,
 } from "@/lib/live-sources";
 import { HoloFrame } from "@/components/live/HoloFrame";
+import { FinanceNewsRail } from "@/components/live/FinanceNewsRail";
 import { cn } from "@/lib/utils";
 
 type LiveOpsPanelProps = {
@@ -56,9 +57,13 @@ export function LiveOpsToggle({
   );
 }
 
+type OpsTab = "feeds" | "news";
+
 export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
   const locale = useLocale();
   const t = useTranslations("liveOps");
+  const tNews = useTranslations("financeNews");
+  const [tab, setTab] = useState<OpsTab>("feeds");
   const { bundle, loading } = useLiveBundle();
   const { connected, byChannel } = useLiveStream();
 
@@ -131,11 +136,35 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
           </Button>
         </HoloFrame>
 
+        <div className="flex gap-1 border-b border-white/10 px-3.5 pt-2">
+          {(["feeds", "news"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={cn(
+                "rounded-t-md px-2.5 py-1.5 text-[11px] font-medium transition-colors",
+                tab === key
+                  ? "bg-white/10 text-white"
+                  : "text-zinc-400 hover:text-zinc-200",
+              )}
+              onClick={() => setTab(key)}
+            >
+              {key === "feeds" ? t("tabFeeds") : tNews("tabNews")}
+            </button>
+          ))}
+        </div>
+
         <div className="flex-1 space-y-4 overflow-y-auto px-3.5 py-3 text-xs text-zinc-200">
-          {loading && !bundle ? (
+          {tab === "news" ? (
+            <FinanceNewsRail layout="vertical" />
+          ) : null}
+
+          {tab === "feeds" && loading && !bundle ? (
             <p className="text-zinc-500">{t("loading")}</p>
           ) : null}
 
+          {tab === "feeds" ? (
+          <>
           <section>
             <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
               {t("fx")}{" "}
@@ -260,6 +289,8 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
 
           {!connected ? (
             <p className="text-[10px] text-amber-200/90">{t("reconnecting")}</p>
+          ) : null}
+          </>
           ) : null}
         </div>
       </div>
