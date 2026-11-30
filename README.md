@@ -41,7 +41,7 @@ npm run dev
 
 URL 状态：`?metric=&year=&compare=`
 
-## Deep MVP 能力
+## Deep MVP + Delight
 
 - Explore / Analyze 双模式；点选预览 → 打开工作台
 - ≥8 个可着色指标；年份滑杆 + 播放（尊重 `prefers-reduced-motion`）
@@ -49,6 +49,9 @@ URL 状态：`?metric=&year=&compare=`
 - 价格分类为 **illustrative proxy**（非官方 ICP World=100），UI 明确标注
 - Rankings Top/Bottom + ≥6 Insights 预设
 - 对比工作室（Free 默认 3 国）+ 分享深链
+- **⌘K** 命令面板；玻璃 HUD + KPI 动效条
+- **Demo live pulse** SSE ticker（`/api/pulse`）+ 国家高亮
+- **World Heartbeat** 模式；点品牌名 5 次解锁 **Constellation** 弧线彩蛋
 - 数据：`data/deep.json`（WDI 2000–2025 序列，218 国）
 
 刷新深数据：`npm run data:deep`（无需 API key）。请勿将任何 API key 写入仓库。
