@@ -11,8 +11,24 @@ function formatDelta(
   delta: number | undefined,
   locale: string,
 ): string | null {
-  if (delta == null || !Number.isFinite(delta)) return null;
+  if (delta == null || !Number.isFinite(delta) || delta === 0) return null;
   const sign = delta >= 0 ? "+" : "";
+  // Compact deltas: avoid currency notation exploding tiny GDP moves into "T"
+  if (metric === "gdpUsd" || metric === "population") {
+    return `${sign}${formatMetricValue(metric, delta, locale)}`;
+  }
+  if (
+    metric === "gdpPerCapitaUsd" ||
+    metric === "gdpPerCapitaPppUsd" ||
+    metric === "gniPerCapitaUsd"
+  ) {
+    const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
+    return `${sign}${new Intl.NumberFormat(loc, {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 0,
+    }).format(delta)}`;
+  }
   return `${sign}${formatMetricValue(metric, delta, locale)}`;
 }
 

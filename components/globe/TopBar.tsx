@@ -13,8 +13,8 @@ import {
 } from "@/lib/countries";
 
 const BRAND_CLICKS = 5;
-const BRAND_WINDOW_MS = 2500;
-const LONG_PRESS_MS = 750;
+const BRAND_WINDOW_MS = 4000;
+const LONG_PRESS_MS = 650;
 
 type TopBarProps = {
   countries: CountrySummary[];
@@ -29,6 +29,7 @@ export function TopBar({
 }: TopBarProps) {
   const t = useTranslations("nav");
   const brand = useTranslations("brand");
+  const tSurprise = useTranslations("surprise");
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -80,25 +81,25 @@ export function TopBar({
   }
 
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start justify-between gap-3 p-3 sm:p-4">
-      <div className="pointer-events-auto glass-panel px-3.5 py-2.5">
-        <button
-          type="button"
-          className="text-left"
-          onClick={onBrandClick}
-          onPointerDown={onBrandPointerDown}
-          onPointerUp={clearLongPress}
-          onPointerLeave={clearLongPress}
-          onPointerCancel={clearLongPress}
-        >
-          <p className="text-sm font-semibold tracking-wide text-zinc-50">
-            {brand("name")}
-          </p>
-        </button>
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-start justify-between gap-3 p-3 sm:p-4">
+      <button
+        type="button"
+        title={tSurprise("brandHint")}
+        aria-label={brand("name")}
+        className="pointer-events-auto glass-panel px-3.5 py-2.5 text-left transition-colors hover:border-sky-400/30"
+        onClick={onBrandClick}
+        onPointerDown={onBrandPointerDown}
+        onPointerUp={clearLongPress}
+        onPointerLeave={clearLongPress}
+        onPointerCancel={clearLongPress}
+      >
+        <p className="text-sm font-semibold tracking-wide text-zinc-50">
+          {brand("name")}
+        </p>
         <p className="text-[10px] tracking-[0.12em] text-sky-300/85">
           {brand("tagline")}
         </p>
-      </div>
+      </button>
 
       <div className="pointer-events-auto relative w-full max-w-sm">
         <div className="relative glass-panel-subtle">

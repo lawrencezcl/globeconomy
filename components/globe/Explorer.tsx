@@ -164,13 +164,24 @@ function ExplorerView() {
   }, [constellationToast]);
 
   useEffect(() => {
-    if (!constellationEnabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setConstellationEnabled(false);
+      if (e.key === "Escape" && constellationEnabled) {
+        setConstellationEnabled(false);
+        return;
+      }
+      // Backup unlock: Ctrl/Cmd + Shift + G
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        (e.key === "g" || e.key === "G")
+      ) {
+        e.preventDefault();
+        unlockConstellation();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [constellationEnabled]);
+  }, [constellationEnabled, unlockConstellation]);
 
   useEffect(() => {
     if (!playing || years.length < 2) return;

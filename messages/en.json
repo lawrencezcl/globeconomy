@@ -56,6 +56,7 @@
   "surprise": {
     "heartbeat": "Heartbeat",
     "heartbeatHint": "Pulse country colors by GDP growth rhythm",
+    "brandHint": "Tap 5× quickly — or hold — for a surprise (Ctrl+Shift+G)",
     "constellationFound": "You found Constellation mode",
     "exitConstellation": "Exit Constellation"
   },

@@ -148,13 +148,13 @@ export function formatMetricValue(
     }).format(value);
   }
   if (metric === "gdpUsd") {
-    const usd = value > 1e6 ? value : value * 1e9;
+    // Always raw USD (WDI / pulse deltas). Never treat small values as "bn".
     return new Intl.NumberFormat(loc, {
       style: "currency",
       currency: "USD",
       notation: "compact",
       maximumFractionDigits: 1,
-    }).format(usd);
+    }).format(value);
   }
   if (
     metric === "cpiInflationPct" ||
