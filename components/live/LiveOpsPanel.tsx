@@ -6,6 +6,9 @@ import { Radio, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLiveBundle, useLiveStream } from "@/lib/live-client";
 import type {
+  AirQualitySnapshot,
+  CommoditiesProxySnapshot,
+  CryptoPulseSnapshot,
   FxSnapshot,
   IssSnapshot,
   NewsSnapshot,
@@ -86,6 +89,29 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
     return stream ?? bundle?.iss ?? null;
   }, [byChannel.iss, bundle?.iss]);
 
+  const quakesDay = useMemo(() => {
+    const stream = byChannel.quakesDay?.payload as QuakesSnapshot | null | undefined;
+    return stream ?? bundle?.quakesDay ?? null;
+  }, [byChannel.quakesDay, bundle?.quakesDay]);
+
+  const crypto = useMemo(() => {
+    const stream = byChannel.crypto?.payload as CryptoPulseSnapshot | null | undefined;
+    return stream ?? bundle?.crypto ?? null;
+  }, [byChannel.crypto, bundle?.crypto]);
+
+  const airQuality = useMemo(() => {
+    const stream = byChannel.airQuality?.payload as AirQualitySnapshot | null | undefined;
+    return stream ?? bundle?.airQuality ?? null;
+  }, [byChannel.airQuality, bundle?.airQuality]);
+
+  const commodities = useMemo(() => {
+    const stream = byChannel.commodities?.payload as
+      | CommoditiesProxySnapshot
+      | null
+      | undefined;
+    return stream ?? bundle?.commodities ?? null;
+  }, [byChannel.commodities, bundle?.commodities]);
+
   if (!open) return null;
 
   return (
@@ -130,6 +156,29 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
           {loading && !bundle ? (
             <p className="text-zinc-500">{t("loading")}</p>
           ) : null}
+
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("crypto")}{" "}
+              {crypto?.stale ? (
+                <span className="text-amber-300/90">({t("stale")})</span>
+              ) : null}
+            </h3>
+            <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {(crypto?.spots ?? []).map((s) => (
+                <li
+                  key={s.pair}
+                  className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5 tabular-nums"
+                >
+                  <span className="text-zinc-400">{s.pair}</span>
+                  <span className="ml-2 font-medium text-white">
+                    {s.amount != null ? `$${s.amount.toLocaleString()}` : "—"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-[10px] text-amber-200/75">{t("cryptoNote")}</p>
+          </section>
 
           <section>
             <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
@@ -202,6 +251,35 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
 
           <section>
             <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("airQuality")}{" "}
+              {airQuality?.stale ? (
+                <span className="text-amber-300/90">({t("stale")})</span>
+              ) : null}
+            </h3>
+            <ul className="flex flex-wrap gap-1.5">
+              {(airQuality?.capitals ?? [])
+                .filter((c) => c.pm25 != null)
+                .slice(0, 12)
+                .map((c) => (
+                  <li
+                    key={c.city}
+                    className="rounded-md border border-white/8 bg-black/35 px-2 py-1 text-[11px]"
+                  >
+                    <span className="font-medium text-white">{c.city}</span>
+                    <span className="ml-1.5 tabular-nums text-zinc-300">
+                      {c.pm25 != null ? `${c.pm25.toFixed(1)} µg/m³` : "—"}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+            {!airQuality?.capitals?.some((c) => c.pm25 != null) ? (
+              <p className="text-zinc-500">{t("empty")}</p>
+            ) : null}
+            <p className="mt-1 text-[10px] text-zinc-500">{t("airQualityNote")}</p>
+          </section>
+
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
               {t("quakes")}
             </h3>
             <ul className="space-y-1">
@@ -223,6 +301,68 @@ export function LiveOpsPanel({ open, onOpenChange }: LiveOpsPanelProps) {
                 <li className="text-zinc-500">{t("emptyQuakes")}</li>
               ) : null}
             </ul>
+          </section>
+
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("quakesDay")}{" "}
+              {quakesDay?.stale ? (
+                <span className="text-amber-300/90">({t("stale")})</span>
+              ) : null}
+            </h3>
+            <ul className="space-y-1">
+              {(quakesDay?.features ?? []).slice(0, 8).map((q) => (
+                <li
+                  key={`day-${q.id}`}
+                  className="rounded-md border border-white/8 bg-black/35 px-2 py-1 leading-snug"
+                >
+                  <span className="font-medium text-amber-100">
+                    M{q.mag?.toFixed(1) ?? "?"}
+                  </span>{" "}
+                  <span className="text-zinc-300">{q.place ?? t("unknownPlace")}</span>
+                </li>
+              ))}
+              {!quakesDay?.features?.length ? (
+                <li className="text-zinc-500">{t("emptyQuakesDay")}</li>
+              ) : null}
+            </ul>
+            <p className="mt-1 text-[10px] text-zinc-500">{t("quakesDayNote")}</p>
+          </section>
+
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("commodities")}{" "}
+              {commodities?.stale ? (
+                <span className="text-amber-300/90">({t("stale")})</span>
+              ) : null}
+            </h3>
+            <ul className="space-y-1">
+              {(commodities?.points ?? []).map((p) => (
+                <li
+                  key={p.id}
+                  className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5 tabular-nums"
+                >
+                  <span className="text-zinc-400">{p.label}</span>
+                  <span className="ml-2 text-white">
+                    {p.latest != null ? p.latest.toFixed(4) : "—"}
+                  </span>
+                  {p.changePct7d != null ? (
+                    <span
+                      className={cn(
+                        "ml-2",
+                        p.changePct7d >= 0 ? "text-emerald-300/90" : "text-rose-300/90",
+                      )}
+                    >
+                      {p.changePct7d >= 0 ? "+" : ""}
+                      {p.changePct7d.toFixed(2)}% 7d
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-[10px] text-amber-200/75">
+              {commodities?.honestyNote ?? t("commoditiesNote")}
+            </p>
           </section>
 
           <section>

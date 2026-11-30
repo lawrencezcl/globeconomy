@@ -1,4 +1,13 @@
-export type LiveChannel = "fx" | "quakes" | "weather" | "news" | "iss";
+export type LiveChannel =
+  | "fx"
+  | "quakes"
+  | "quakesDay"
+  | "weather"
+  | "airQuality"
+  | "news"
+  | "iss"
+  | "crypto"
+  | "commodities";
 
 export type LiveSourceMeta = {
   id: LiveChannel;
@@ -44,14 +53,46 @@ export const LIVE_SOURCE_META: LiveSourceMeta[] = [
     live: true,
     attribution: "Open Notify",
   },
+  {
+    id: "crypto",
+    labelEn: "Coinbase retail spot (BTC/ETH, not trading advice)",
+    labelZh: "Coinbase 零售现货（BTC/ETH，非交易建议）",
+    live: true,
+    attribution: "Coinbase public API",
+  },
+  {
+    id: "airQuality",
+    labelEn: "Capital PM2.5 (Open-Meteo air-quality)",
+    labelZh: "首都 PM2.5（Open-Meteo 空气质量）",
+    live: true,
+    attribution: "Open-Meteo",
+  },
+  {
+    id: "quakesDay",
+    labelEn: "USGS all-day quakes (top magnitude)",
+    labelZh: "USGS 当日地震（按震级排序）",
+    live: true,
+    attribution: "USGS",
+  },
+  {
+    id: "commodities",
+    labelEn: "USD drift proxy (Frankfurter 7d — not futures)",
+    labelZh: "美元走势代理（Frankfurter 7 日，非期货）",
+    live: true,
+    attribution: "Frankfurter.app",
+  },
 ];
 
 export const CACHE_TTL_MS: Record<LiveChannel, number> = {
   fx: 60_000,
   quakes: 120_000,
+  quakesDay: 120_000,
   weather: 300_000,
+  airQuality: 300_000,
   news: 180_000,
   iss: 10_000,
+  crypto: 30_000,
+  commodities: 300_000,
 };
 
 export type FxSnapshot = {
@@ -110,12 +151,55 @@ export type IssSnapshot = {
   stale?: boolean;
 };
 
+export type CryptoSpot = {
+  pair: string;
+  amount: number | null;
+  currency: string;
+};
+
+export type CryptoPulseSnapshot = {
+  spots: CryptoSpot[];
+  disclaimer: string;
+  stale?: boolean;
+};
+
+export type CapitalAirQuality = {
+  city: string;
+  lat: number;
+  lng: number;
+  pm25: number | null;
+};
+
+export type AirQualitySnapshot = {
+  capitals: CapitalAirQuality[];
+  stale?: boolean;
+};
+
+export type CommodityProxyPoint = {
+  id: string;
+  label: string;
+  latest: number | null;
+  changePct7d: number | null;
+};
+
+export type CommoditiesProxySnapshot = {
+  points: CommodityProxyPoint[];
+  base: string;
+  provider: string;
+  honestyNote: string;
+  stale?: boolean;
+};
+
 export type LiveBundle = {
   fx: FxSnapshot | null;
   quakes: QuakesSnapshot | null;
+  quakesDay: QuakesSnapshot | null;
   weather: WeatherSnapshot | null;
+  airQuality: AirQualitySnapshot | null;
   news: NewsSnapshot | null;
   iss: IssSnapshot | null;
+  crypto: CryptoPulseSnapshot | null;
+  commodities: CommoditiesProxySnapshot | null;
   fetchedAt: string;
   sources: LiveSourceMeta[];
 };
@@ -126,12 +210,16 @@ export type LiveStreamEvent = {
     | FxSnapshot
     | QuakesSnapshot
     | WeatherSnapshot
+    | AirQualitySnapshot
     | NewsSnapshot
     | IssSnapshot
+    | CryptoPulseSnapshot
+    | CommoditiesProxySnapshot
     | null;
   ts: number;
 };
 
+/** Live Ops weather / air-quality capitals (~24; cinema uses lib/cinema/capitals.ts). */
 const WORLD_CAPITALS: { city: string; lat: number; lng: number }[] = [
   { city: "Washington", lat: 38.9072, lng: -77.0369 },
   { city: "London", lat: 51.5074, lng: -0.1278 },
@@ -145,6 +233,18 @@ const WORLD_CAPITALS: { city: string; lat: number; lng: number }[] = [
   { city: "Cairo", lat: 30.0444, lng: 31.2357 },
   { city: "Canberra", lat: -35.2809, lng: 149.13 },
   { city: "Ottawa", lat: 45.4215, lng: -75.6972 },
+  { city: "Pretoria", lat: -25.7479, lng: 28.2293 },
+  { city: "Mexico City", lat: 19.4326, lng: -99.1332 },
+  { city: "Seoul", lat: 37.5665, lng: 126.978 },
+  { city: "Jakarta", lat: -6.2088, lng: 106.8456 },
+  { city: "Ankara", lat: 39.9334, lng: 32.8597 },
+  { city: "Riyadh", lat: 24.7136, lng: 46.6753 },
+  { city: "Buenos Aires", lat: -34.6037, lng: -58.3816 },
+  { city: "Abuja", lat: 9.0765, lng: 7.3986 },
+  { city: "Rome", lat: 41.9028, lng: 12.4964 },
+  { city: "Madrid", lat: 40.4168, lng: -3.7038 },
+  { city: "Warsaw", lat: 52.2297, lng: 21.0122 },
+  { city: "Bangkok", lat: 13.7563, lng: 100.5018 },
 ];
 
 const FX_TARGETS = ["EUR", "CNY", "JPY", "GBP"] as const;
@@ -230,17 +330,20 @@ export async function fetchFx(): Promise<FxSnapshot | null> {
   });
 }
 
-function mapQuakes(geojson: {
-  features?: {
-    id?: string;
-    properties?: {
-      mag?: number | null;
-      place?: string | null;
-      time?: number;
-    };
-    geometry?: { coordinates?: [number, number, number?] };
-  }[];
-}): QuakeFeature[] {
+function mapQuakes(
+  geojson: {
+    features?: {
+      id?: string;
+      properties?: {
+        mag?: number | null;
+        place?: string | null;
+        time?: number;
+      };
+      geometry?: { coordinates?: [number, number, number?] };
+    }[];
+  },
+  opts?: { limit?: number; sortByMag?: boolean },
+): QuakeFeature[] {
   const out: QuakeFeature[] = [];
   for (const f of geojson.features ?? []) {
     const coords = f.geometry?.coordinates;
@@ -254,31 +357,56 @@ function mapQuakes(geojson: {
       lng,
       time: f.properties?.time ?? 0,
     });
-    if (out.length >= 12) break;
   }
-  return out;
+  if (opts?.sortByMag) {
+    out.sort((a, b) => (b.mag ?? 0) - (a.mag ?? 0));
+  }
+  const limit = opts?.limit ?? 12;
+  return out.slice(0, limit);
 }
+
+const USGS_SIGNIFICANT =
+  "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_week.geojson";
+const USGS_ALL_DAY =
+  "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
 
 export async function fetchQuakes(): Promise<QuakesSnapshot | null> {
   return withCache("quakes", CACHE_TTL_MS.quakes, async () => {
-    const feeds = [
-      "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_week.geojson",
-      "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
-    ];
-    for (const feed of feeds) {
-      const res = await safeFetch(feed);
-      if (!res) continue;
-      try {
-        const body = await res.json();
-        const features = mapQuakes(body);
-        if (features.length) {
-          return { features, feed: feed.split("/").pop() ?? "usgs" };
-        }
-      } catch {
-        /* try next feed */
-      }
+    const res = await safeFetch(USGS_SIGNIFICANT);
+    if (!res) {
+      return { features: [], feed: "significant_week.geojson", stale: true };
     }
-    return { features: [], feed: "none", stale: true };
+    try {
+      const body = await res.json();
+      const features = mapQuakes(body, { limit: 12 });
+      return {
+        features,
+        feed: "significant_week.geojson",
+        stale: features.length === 0,
+      };
+    } catch {
+      return { features: [], feed: "significant_week.geojson", stale: true };
+    }
+  });
+}
+
+export async function fetchQuakesDay(): Promise<QuakesSnapshot | null> {
+  return withCache("quakesDay", CACHE_TTL_MS.quakesDay, async () => {
+    const res = await safeFetch(USGS_ALL_DAY);
+    if (!res) {
+      return { features: [], feed: "all_day.geojson", stale: true };
+    }
+    try {
+      const body = await res.json();
+      const features = mapQuakes(body, { limit: 8, sortByMag: true });
+      return {
+        features,
+        feed: "all_day.geojson",
+        stale: features.length === 0,
+      };
+    } catch {
+      return { features: [], feed: "all_day.geojson", stale: true };
+    }
   });
 }
 
@@ -401,6 +529,179 @@ const ISS_FALLBACK: IssSnapshot = {
   stale: true,
 };
 
+const CRYPTO_DISCLAIMER =
+  "Retail spot from Coinbase public API — reference only, not trading advice.";
+
+async function fetchCoinbaseSpot(pair: string): Promise<CryptoSpot> {
+  const res = await safeFetch(`https://api.coinbase.com/v2/prices/${pair}/spot`);
+  if (!res) return { pair, amount: null, currency: "USD" };
+  try {
+    const body = (await res.json()) as {
+      data?: { amount?: string; base?: string; currency?: string };
+    };
+    const amount = body.data?.amount
+      ? Number.parseFloat(body.data.amount)
+      : null;
+    return {
+      pair,
+      amount: amount != null && Number.isFinite(amount) ? amount : null,
+      currency: body.data?.currency ?? "USD",
+    };
+  } catch {
+    return { pair, amount: null, currency: "USD" };
+  }
+}
+
+export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
+  return withCache("crypto", CACHE_TTL_MS.crypto, async () => {
+    const spots = await Promise.all([
+      fetchCoinbaseSpot("BTC-USD"),
+      fetchCoinbaseSpot("ETH-USD"),
+    ]);
+    const stale = spots.every((s) => s.amount == null);
+    return {
+      spots,
+      disclaimer: CRYPTO_DISCLAIMER,
+      stale: stale || undefined,
+    };
+  });
+}
+
+export async function fetchAirQuality(): Promise<AirQualitySnapshot | null> {
+  return withCache("airQuality", CACHE_TTL_MS.airQuality, async () => {
+    const empty = (): AirQualitySnapshot => ({
+      capitals: WORLD_CAPITALS.map((c) => ({ ...c, pm25: null })),
+      stale: true,
+    });
+    const lats = WORLD_CAPITALS.map((c) => c.lat).join(",");
+    const lngs = WORLD_CAPITALS.map((c) => c.lng).join(",");
+    const url =
+      `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}` +
+      `&longitude=${lngs}&current=pm2_5&timezone=auto`;
+    const res = await safeFetch(url, { timeoutMs: 20_000 });
+    if (!res) return empty();
+    try {
+      const body = (await res.json()) as
+        | { current?: { pm2_5?: number } }[]
+        | { current?: { pm2_5?: number } };
+      const rows = Array.isArray(body) ? body : [body];
+      const capitals: CapitalAirQuality[] = WORLD_CAPITALS.map((c, i) => ({
+        city: c.city,
+        lat: c.lat,
+        lng: c.lng,
+        pm25: rows[i]?.current?.pm2_5 ?? null,
+      }));
+      if (capitals.every((c) => c.pm25 == null)) return { capitals, stale: true };
+      return { capitals };
+    } catch {
+      return empty();
+    }
+  });
+}
+
+const COMMODITY_FX_TARGETS = [
+  { id: "EUR", label: "USD→EUR (G7 proxy)" },
+  { id: "CHF", label: "USD→CHF (safe-haven proxy)" },
+  { id: "GBP", label: "USD→GBP" },
+] as const;
+
+function pctChange(from: number, to: number): number | null {
+  if (!from || !Number.isFinite(from) || !Number.isFinite(to)) return null;
+  return ((to - from) / from) * 100;
+}
+
+export async function fetchCommoditiesProxy(): Promise<CommoditiesProxySnapshot | null> {
+  return withCache("commodities", CACHE_TTL_MS.commodities, async () => {
+    const honestyNote =
+      "No free commodity futures feed (no API key). 7-day USD cross-rate drift via Frankfurter — not oil/gold prices.";
+    const end = new Date();
+    const start = new Date(end);
+    start.setDate(start.getDate() - 7);
+    const fmt = (d: Date) => d.toISOString().slice(0, 10);
+    const to = COMMODITY_FX_TARGETS.map((t) => t.id).join(",");
+    const url = `https://api.frankfurter.app/${fmt(start)}..${fmt(end)}?from=USD&to=${to}`;
+    const res = await safeFetch(url, { timeoutMs: 15_000 });
+    if (!res) {
+      return {
+        points: COMMODITY_FX_TARGETS.map((t) => ({
+          id: t.id,
+          label: t.label,
+          latest: null,
+          changePct7d: null,
+        })),
+        base: "USD",
+        provider: "Frankfurter.app",
+        honestyNote,
+        stale: true,
+      };
+    }
+    try {
+      const body = (await res.json()) as {
+        rates?: Record<string, Record<string, number>>;
+      };
+      const rates = body.rates;
+      if (!rates) {
+        return {
+          points: COMMODITY_FX_TARGETS.map((t) => ({
+            id: t.id,
+            label: t.label,
+            latest: null,
+            changePct7d: null,
+          })),
+          base: "USD",
+          provider: "Frankfurter.app",
+          honestyNote,
+          stale: true,
+        };
+      }
+      const dates = Object.keys(rates).sort();
+      const firstDate = dates[0];
+      const lastDate = dates[dates.length - 1];
+      const points: CommodityProxyPoint[] = COMMODITY_FX_TARGETS.map((t) => {
+        const first = firstDate ? rates[firstDate]?.[t.id] : undefined;
+        const last = lastDate ? rates[lastDate]?.[t.id] : undefined;
+        return {
+          id: t.id,
+          label: t.label,
+          latest: typeof last === "number" ? last : null,
+          changePct7d:
+            typeof first === "number" && typeof last === "number"
+              ? pctChange(first, last)
+              : null,
+        };
+      });
+      if (points.every((p) => p.latest == null)) {
+        return {
+          points,
+          base: "USD",
+          provider: "Frankfurter.app",
+          honestyNote,
+          stale: true,
+        };
+      }
+      return {
+        points,
+        base: "USD",
+        provider: "Frankfurter.app",
+        honestyNote,
+      };
+    } catch {
+      return {
+        points: COMMODITY_FX_TARGETS.map((t) => ({
+          id: t.id,
+          label: t.label,
+          latest: null,
+          changePct7d: null,
+        })),
+        base: "USD",
+        provider: "Frankfurter.app",
+        honestyNote,
+        stale: true,
+      };
+    }
+  });
+}
+
 export async function fetchIss(): Promise<IssSnapshot | null> {
   return withCache("iss", CACHE_TTL_MS.iss, async () => {
     const urls = [
@@ -431,19 +732,37 @@ export async function fetchIss(): Promise<IssSnapshot | null> {
 }
 
 export async function fetchLiveBundle(): Promise<LiveBundle> {
-  const [fx, quakes, weather, news, iss] = await Promise.all([
+  const [
+    fx,
+    quakes,
+    quakesDay,
+    weather,
+    airQuality,
+    news,
+    iss,
+    crypto,
+    commodities,
+  ] = await Promise.all([
     fetchFx(),
     fetchQuakes(),
+    fetchQuakesDay(),
     fetchWeather(),
+    fetchAirQuality(),
     fetchNews(),
     fetchIss(),
+    fetchCrypto(),
+    fetchCommoditiesProxy(),
   ]);
   return {
     fx,
     quakes,
+    quakesDay,
     weather,
+    airQuality,
     news,
     iss,
+    crypto,
+    commodities,
     fetchedAt: new Date().toISOString(),
     sources: LIVE_SOURCE_META,
   };
@@ -457,12 +776,20 @@ export async function fetchLiveChannel(
       return fetchFx();
     case "quakes":
       return fetchQuakes();
+    case "quakesDay":
+      return fetchQuakesDay();
     case "weather":
       return fetchWeather();
+    case "airQuality":
+      return fetchAirQuality();
     case "news":
       return fetchNews();
     case "iss":
       return fetchIss();
+    case "crypto":
+      return fetchCrypto();
+    case "commodities":
+      return fetchCommoditiesProxy();
     default:
       return null;
   }
@@ -470,8 +797,12 @@ export async function fetchLiveChannel(
 
 export const LIVE_STREAM_CHANNELS: LiveChannel[] = [
   "iss",
+  "crypto",
   "fx",
   "weather",
+  "airQuality",
   "news",
   "quakes",
+  "quakesDay",
+  "commodities",
 ];
