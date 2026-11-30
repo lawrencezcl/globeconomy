@@ -36,7 +36,7 @@
     "cpi": "CPI 通胀（%）",
     "priceLevel": "价格水平指数",
     "year": "数据年份",
-    "mockNote": "以上为占位 mock 数据，后续将接入 World Bank / IMF / ICP。",
+    "mockNote": "宏观数据来自 World Bank WDI 快照；价格水平为 GDP 人均美元/PPP 派生指数（非官方 ICP World=100），缺数时回退 mock。",
     "membershipNote": "城市级生活成本等高级能力将通过会员门控开放（见 lib/entitlements.ts）。",
     "addCompare": "加入对比",
     "removeCompare": "移出对比",

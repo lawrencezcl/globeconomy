@@ -36,7 +36,7 @@
     "cpi": "CPI inflation (%)",
     "priceLevel": "Price level index",
     "year": "Data year",
-    "mockNote": "Placeholder mock data. World Bank / IMF / ICP adapters come next.",
+    "mockNote": "Macro figures from a World Bank WDI snapshot. Price level is a derived GDP pc USD/PPP index (not official ICP World=100); missing values fall back to mock.",
     "membershipNote": "City-level cost of living and other premium features will use membership gates (see lib/entitlements.ts).",
     "addCompare": "Add to compare",
     "removeCompare": "Remove from compare",
