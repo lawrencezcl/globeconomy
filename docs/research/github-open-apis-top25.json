@@ -1,0 +1,528 @@
+[
+  {
+    "type": "meta",
+    "title": "GlobeConomy open/free public API GitHub research",
+    "researched_at": "2026-11-30",
+    "method": "cursor-github search_repositories + get_repository across 10 themes; cross-checked against GlobeConomy repo usage",
+    "already_likely_used": {
+      "Frankfurter": {
+        "status": "CONFIRMED_IN_REPO",
+        "evidence": "lib/markets/fx.ts → https://api.frankfurter.app/latest",
+        "github": "lineofflight/frankfurter"
+      },
+      "USGS": {
+        "status": "CONFIRMED_IN_REPO",
+        "evidence": "messages + Live Ops / finance-news USGS earthquake feeds (all_day.geojson)",
+        "github": null,
+        "note": "Official USGS Earthquake Hazards Program GeoJSON feeds; no primary GitHub product repo required"
+      },
+      "Open-Meteo": {
+        "status": "CONFIRMED_IN_REPO",
+        "evidence": "Live Ops weather + air quality; open-meteo WMO codes in RealtimeDimensions",
+        "github": "open-meteo/open-meteo"
+      },
+      "Yahoo": {
+        "status": "CONFIRMED_IN_REPO",
+        "evidence": "lib/markets/yahoo.ts → query1.finance.yahoo.com chart API for indices/yields",
+        "github_wrapper": "ranaroussi/yfinance"
+      },
+      "BBC": {
+        "status": "CONFIRMED_IN_REPO",
+        "evidence": "lib/finance-news.ts BBC Business RSS + other public RSS",
+        "github": null
+      },
+      "ISS": {
+        "status": "CONFIRMED_IN_REPO",
+        "evidence": "Live globe ISS trail / DimensionPulse; typically open-notify or similar",
+        "github": "open-notify/Open-Notify-API"
+      },
+      "Coinbase": {
+        "status": "CONFIRMED_IN_REPO",
+        "evidence": "messages cryptoNote: Coinbase retail spot BTC/ETH",
+        "github": null,
+        "note": "Coinbase Exchange public REST (spot) is keyless for market data"
+      },
+      "World Bank": {
+        "status": "CONFIRMED_PARTIAL",
+        "evidence": "WDI snapshot / ICP-style PPP price-level proxy in messages; not necessarily live API each request",
+        "github_clients": [
+          "tgherzog/wbgapi",
+          "OliverSherouse/wbdata"
+        ],
+        "upstream": "https://api.worldbank.org/v2 (keyless JSON)"
+      }
+    },
+    "ranking_criteria": [
+      "MIT/Apache (or permissive) preferred",
+      "Actively maintained",
+      "Keyless or easy free tier JSON HTTP",
+      "Direct GlobeConomy fit (globe layers, macro, COL, markets)"
+    ],
+    "honorable_mentions": [
+      {
+        "theme": "macro_economy",
+        "full_name": "avelkoski/FRB",
+        "stars": 181,
+        "license": "MIT",
+        "one_liner": "Alt Python FRED client.",
+        "http_api": "free_key_upstream_fred"
+      },
+      {
+        "theme": "macro_economy",
+        "full_name": "tradingeconomics/tradingeconomics-python",
+        "stars": 137,
+        "license": "GPL-3.0",
+        "one_liner": "Trading Economics SDK incl. economic calendar (guest/free key limited).",
+        "http_api": "free_key_commercial"
+      },
+      {
+        "theme": "macro_economy",
+        "full_name": "es-ine/mcp",
+        "stars": 235,
+        "license": "EUPL-1.2",
+        "one_liner": "MCP bridge to Spain INE national statistics API.",
+        "http_api": "no_key_upstream_ine"
+      },
+      {
+        "theme": "fx",
+        "full_name": "currencybot/open-exchange-rates",
+        "stars": 190,
+        "license": null,
+        "one_liner": "Historical Open Exchange Rates open data dump lineage.",
+        "http_api": "dataset_plus_commercial_api"
+      },
+      {
+        "theme": "fx",
+        "full_name": "apilayer/ratesapi",
+        "stars": 190,
+        "license": "MIT",
+        "one_liner": "Legacy free forex rates API project.",
+        "http_api": "historical_free_now_unclear"
+      },
+      {
+        "theme": "geodata_usgs",
+        "full_name": null,
+        "upstream": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/",
+        "one_liner": "USGS Earthquake GeoJSON feeds (significant_week, all_day, etc.) — keyless official HTTP.",
+        "http_api": "no_key",
+        "already_used_guess": true
+      },
+      {
+        "theme": "news_rss",
+        "full_name": null,
+        "upstream_examples": [
+          "https://feeds.bbci.co.uk/news/business/rss.xml",
+          "CNBC/FT/Reuters public RSS where reachable"
+        ],
+        "one_liner": "Public finance RSS (no single dominant open aggregator repo); GlobeConomy already aggregates BBC+peers.",
+        "http_api": "no_key_rss_xml"
+      },
+      {
+        "theme": "crypto",
+        "upstream": "https://api.coinbase.com/v2/prices/",
+        "one_liner": "Coinbase public spot price endpoints (keyless for basic retail spot).",
+        "http_api": "no_key",
+        "already_used_guess": true
+      },
+      {
+        "theme": "satellite",
+        "upstream": "NASA GIBS WMTS",
+        "one_liner": "NASA GIBS satellite imagery tiles (used in GlobeConomy Cinema); not a single small GitHub API repo.",
+        "http_api": "no_key_tiles"
+      }
+    ],
+    "theme_coverage_notes": {
+      "1_macro": "Best GitHub surface is clients (fredapi, wbgapi, opensdmx) + aggregator openecon-data; upstream World Bank/FRED/Eurostat/OECD/IMF are keyless or free-key JSON/SDMX.",
+      "2_fx": "Frankfurter + fawazahmed0/exchange-api are strongest keyless; exchangerate.host/OXR clones moved toward free keys.",
+      "3_markets": "Yahoo unofficial HTTP (via yfinance or direct) remains the practical free path; commercial free tiers (TickDB/AllTick) for realtime.",
+      "4_crypto": "Coinbase public spot already used; CoinGecko free tier for breadth.",
+      "5_news": "RSS direct > scarce MIT finance-news aggregator servers; public-apis catalog helps discovery.",
+      "6_geodata": "Open-Meteo + USGS + Open-Notify + NASA GIBS cover weather/quakes/ISS/satellite.",
+      "7_col": "No strong MIT keyless Numbeo clone API; use World Bank ICP/PPP WDI + FX; living-app is UX reference only.",
+      "8_country_meta": "REST Countries + Natural Earth + CSC database cover metadata/GeoJSON.",
+      "9_commodities": "FRED series + Yahoo futures + commercial tick APIs; few pure open commodity HTTP servers.",
+      "10_holidays": "Nager.Date free REST is the best HTTP fit; vacanza/date-holidays for self-hosted libs."
+    }
+  },
+  {
+    "rank": 1,
+    "theme": "fx",
+    "full_name": "lineofflight/frankfurter",
+    "stars": 2151,
+    "license": "MIT",
+    "one_liner": "Self-hostable + hosted ECB-backed currency exchange rates JSON API (api.frankfurter.app / frankfurter.dev).",
+    "http_api": "no_key_hosted_and_self_host",
+    "use_scenarios": [
+      "Country FX strip vs USD/EUR when selecting a nation on the globe",
+      "COL illustrative conversion (FX × price-level proxy) already used in GlobeConomy"
+    ],
+    "already_used_guess": true,
+    "type": "candidate"
+  },
+  {
+    "rank": 2,
+    "theme": "geodata",
+    "full_name": "open-meteo/open-meteo",
+    "stars": 6750,
+    "license": "AGPL-3.0",
+    "one_liner": "Free weather + air-quality + marine forecast JSON API; open-source server you can also self-host.",
+    "http_api": "no_key_hosted_noncommercial_and_self_host",
+    "use_scenarios": [
+      "City/capital weather chips and Cinema atmosphere layers",
+      "Air-quality overlay for selected metro areas"
+    ],
+    "already_used_guess": true,
+    "note": "Hosted API is free for non-commercial use; AGPL applies if self-hosting/distributing the server",
+    "type": "candidate"
+  },
+  {
+    "rank": 3,
+    "theme": "fx",
+    "full_name": "fawazahmed0/exchange-api",
+    "stars": 2750,
+    "license": "CC0-1.0",
+    "one_liner": "CDN-backed free currency (+ crypto) rates API with 200+ currencies and no rate limits (GitHub Pages/jsDelivr style).",
+    "http_api": "no_key",
+    "use_scenarios": [
+      "Fallback FX when Frankfurter is down or currency not in ECB set",
+      "Broader EM/exotic FX pairs for globe country panels"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 4,
+    "theme": "stocks_indices_bonds",
+    "full_name": "ranaroussi/yfinance",
+    "stars": 26050,
+    "license": "Apache-2.0",
+    "one_liner": "Python library wrapping Yahoo Finance unofficial chart/quote endpoints for equities, indices, FX, futures, crypto.",
+    "http_api": "no_key_unofficial_upstream_yahoo_http",
+    "use_scenarios": [
+      "Server-side enrichment of regional equity indices beyond ad-hoc Yahoo chart fetches",
+      "Commodity/futures proxies (CL=F, GC=F) for oil/gold globe commodities panel"
+    ],
+    "already_used_guess": "partial_yahoo_http_direct",
+    "type": "candidate"
+  },
+  {
+    "rank": 5,
+    "theme": "holidays_calendar",
+    "full_name": "nager/Nager.Date",
+    "stars": 1443,
+    "license": "MIT",
+    "one_liner": "Public holidays for 100–200+ countries via .NET library, Docker, NuGet, and free REST API (date.nager.at).",
+    "http_api": "no_key_hosted_and_self_host",
+    "use_scenarios": [
+      "Mark market-closed days on country sessions / Dimension Pulse honesty notes",
+      "Economic calendar lite: holiday dimming of FX/equity freshness"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 6,
+    "theme": "country_metadata",
+    "full_name": "dr5hn/countries-states-cities-database",
+    "stars": 10081,
+    "license": "ODbL-1.0",
+    "one_liner": "Huge curated countries/states/cities dataset (JSON/SQL/CSV) with ISO codes, capitals, timezones; hosted API product also available.",
+    "http_api": "dataset_plus_paid_hosted_api_optional_self_host_json",
+    "use_scenarios": [
+      "Capital/city geocoding for weather + COL pins without Numbeo",
+      "Timezone-aware market session labels per country"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 7,
+    "theme": "macro_economy",
+    "full_name": "mortada/fredapi",
+    "stars": 1679,
+    "license": "Apache-2.0",
+    "one_liner": "Python client for St. Louis Fed FRED/ALFRED — CPI, rates, employment, oil/gold series via official FRED HTTP API.",
+    "http_api": "free_key_upstream_fred",
+    "use_scenarios": [
+      "US macro dashboard layers (CPI, Fed funds, unemployment) on USA select",
+      "Commodity series (WTI, gold) as FRED series IDs for metals/oil theme"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 8,
+    "theme": "country_metadata",
+    "full_name": "nvkelso/natural-earth-vector",
+    "stars": 2297,
+    "license": "public_domain_NOASSERTION",
+    "one_liner": "Public-domain Natural Earth vector map data at 1:10m/50m/110m with country polygons and attributes.",
+    "http_api": "static_geojson_shp_not_live_http_api",
+    "use_scenarios": [
+      "High-quality country polygon fills for choropleth GDP/PPP/COL",
+      "Coastline/admin0 basemap if Three.js globe needs vector overlays"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 9,
+    "theme": "country_metadata",
+    "full_name": "apilayer/restcountries",
+    "stars": 2267,
+    "license": "MPL-2.0",
+    "one_liner": "Classic REST Countries API (archived repo); live community host restcountries.com still serves keyless country JSON.",
+    "http_api": "no_key_hosted_restcountries.com",
+    "use_scenarios": [
+      "Country metadata: currencies, languages, capitals, flags, latlng for globe camera",
+      "ISO code join keys to World Bank WDI snapshots"
+    ],
+    "already_used_guess": false,
+    "note": "Repo archived 2023; prefer restcountries.com v3.1 for runtime",
+    "type": "candidate"
+  },
+  {
+    "rank": 10,
+    "theme": "holidays_calendar",
+    "full_name": "vacanza/holidays",
+    "stars": 2004,
+    "license": "MIT",
+    "one_liner": "Python Open World Holidays Framework (PyPI holidays) for computing public holidays offline.",
+    "http_api": "library_self_host_wrap_as_json",
+    "use_scenarios": [
+      "Serverless Next.js route wrapping holiday checks without third-party holiday SaaS",
+      "Markets calendar for G20 country session badges"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 11,
+    "theme": "macro_economy",
+    "full_name": "tgherzog/wbgapi",
+    "stars": 179,
+    "license": "MIT",
+    "one_liner": "Friendly Python client for the official World Bank Open Data API (WDI indicators, economies, sources).",
+    "http_api": "no_key_upstream_worldbank",
+    "use_scenarios": [
+      "Live refresh of GDP, inflation, PPP, ICP-related indicators instead of static snapshot",
+      "Choropleth series picker for globe economic workbench"
+    ],
+    "already_used_guess": "wb_upstream_partial",
+    "type": "candidate"
+  },
+  {
+    "rank": 12,
+    "theme": "geodata",
+    "full_name": "open-notify/Open-Notify-API",
+    "stars": 382,
+    "license": "NOASSERTION",
+    "one_liner": "Source for api.open-notify.org — ISS position and astronauts-in-space JSON (keyless).",
+    "http_api": "no_key",
+    "use_scenarios": [
+      "ISS trail / lat-lon pulse already aligned with GlobeConomy Live Ops",
+      "Ambient cinema layer for orbital context"
+    ],
+    "already_used_guess": true,
+    "type": "candidate"
+  },
+  {
+    "rank": 13,
+    "theme": "macro_economy",
+    "full_name": "ondata/opensdmx",
+    "stars": 58,
+    "license": "MIT",
+    "one_liner": "Python CLI/library for any SDMX 2.1 REST API — Eurostat, OECD, ECB, ISTAT, World Bank SDMX, etc.",
+    "http_api": "no_key_upstream_sdmx_hosts",
+    "use_scenarios": [
+      "Eurostat/OECD CPI and GDP for EU-centric country panels",
+      "ECB reference rates as secondary FX/macro cross-check"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 14,
+    "theme": "macro_economy",
+    "full_name": "hanlulong/openecon-data",
+    "stars": 97,
+    "license": "AGPL-3.0",
+    "one_liner": "Self-hostable aggregator: 330K indicators from FRED, World Bank, IMF, Eurostat + MCP/web UI.",
+    "http_api": "self_host_fastapi_plus_upstream_keys_as_needed",
+    "use_scenarios": [
+      "Unified macro search backend for GlobeConomy workbench prompts",
+      "IMF WEO + Eurostat join without wiring each SDMX endpoint by hand"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 15,
+    "theme": "fx",
+    "full_name": "Formicka/exchangerate.host",
+    "stars": 353,
+    "license": null,
+    "one_liner": "Open Exchange Rates–style FX/crypto rates service (exchangerate.host); historically free, now typically free-key SaaS.",
+    "http_api": "free_key_hosted",
+    "use_scenarios": [
+      "Historical FX timeseries for country currency sparkline",
+      "Backup FX provider with crypto pairs"
+    ],
+    "already_used_guess": false,
+    "note": "Maintenance/activity thinner than Frankfurter; verify current free-tier ToS",
+    "type": "candidate"
+  },
+  {
+    "rank": 16,
+    "theme": "stocks_indices_bonds",
+    "full_name": "pydata/pandas-datareader",
+    "stars": 3283,
+    "license": "NOASSERTION",
+    "one_liner": "Pandas DataFrame extractors for FRED, Yahoo, EconDB and other internet finance/macro sources.",
+    "http_api": "library_wrapping_mixed_upstream_apis",
+    "use_scenarios": [
+      "Batch ETL of FRED + Yahoo into GlobeConomy cache",
+      "Bond/yield and equity index research pipelines"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 17,
+    "theme": "holidays_calendar",
+    "full_name": "commenthol/date-holidays",
+    "stars": 1124,
+    "license": "NOASSERTION",
+    "one_liner": "JS worldwide holidays library with holiday-api topics; can power Node/Next holiday endpoints.",
+    "http_api": "library_self_host_wrap_as_json",
+    "use_scenarios": [
+      "Edge-friendly holiday checks in Next.js without Python",
+      "iCal export of country holidays for workbench calendar view"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 18,
+    "theme": "country_metadata",
+    "full_name": "georgique/world-geojson",
+    "stars": 526,
+    "license": "GPL-3.0",
+    "one_liner": "Ready-made GeoJSON for countries, regions, and some states for web maps.",
+    "http_api": "static_geojson_files",
+    "use_scenarios": [
+      "Quick country outline overlays without Natural Earth tooling",
+      "Regional (admin1) highlighting for COL city vs country views"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 19,
+    "theme": "stocks_indices_bonds",
+    "full_name": "TickDB/tickdb-unified-realtime-marketdata-api",
+    "stars": 949,
+    "license": "MIT",
+    "one_liner": "Docs/SDK for TickDB realtime REST/WebSocket covering stocks, FX, futures, crypto, indices, commodities (commercial free tier).",
+    "http_api": "free_key_commercial",
+    "use_scenarios": [
+      "Live oil/gold/metals quotes beyond Yahoo delayed chart",
+      "Unified markets dock if Yahoo chart becomes fragile"
+    ],
+    "already_used_guess": false,
+    "note": "Prefer for evaluation; not a pure open-data substitute for Yahoo/FRED",
+    "type": "candidate"
+  },
+  {
+    "rank": 20,
+    "theme": "crypto",
+    "full_name": "coingecko/coingecko-cli",
+    "stars": 137,
+    "license": "MIT",
+    "one_liner": "Official CoinGecko CLI for realtime/historical crypto; upstream CoinGecko API has free demo key / rate-limited public access.",
+    "http_api": "free_key_upstream_coingecko",
+    "use_scenarios": [
+      "Broader crypto market cap / top coins globe layer beyond BTC/ETH spot",
+      "Historical crypto vs FX correlation panels"
+    ],
+    "already_used_guess": false,
+    "note": "GlobeConomy currently uses Coinbase spot; CoinGecko expands coverage",
+    "type": "candidate"
+  },
+  {
+    "rank": 21,
+    "theme": "macro_economy",
+    "full_name": "OliverSherouse/wbdata",
+    "stars": 214,
+    "license": "GPL-2.0",
+    "one_liner": "Long-standing Python library for World Bank Open Data API access.",
+    "http_api": "no_key_upstream_worldbank",
+    "use_scenarios": [
+      "Alternate WDI client if wbgapi unavailable",
+      "Offline notebook pipeline to refresh COL/PPP snapshots"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 22,
+    "theme": "cost_of_living",
+    "full_name": "djirdehh/react-living-app",
+    "stars": 329,
+    "license": null,
+    "one_liner": "React app comparing cost of living between cities worldwide (Numbeo-inspired UX/data patterns).",
+    "http_api": "app_not_api_reference_for_col_ux",
+    "use_scenarios": [
+      "UX reference for city COL compare mode on globe",
+      "Pattern for pairing city prices with FX (Frankfurter) until official ICP API wired"
+    ],
+    "already_used_guess": false,
+    "note": "Numbeo has no free official API; prefer World Bank ICP/PPP WDI for licensed-friendly COL",
+    "type": "candidate"
+  },
+  {
+    "rank": 23,
+    "theme": "meta_catalog",
+    "full_name": "public-apis/public-apis",
+    "stars": 502193,
+    "license": "MIT",
+    "one_liner": "Huge curated list of free public APIs spanning finance, geolocation, news, government data.",
+    "http_api": "catalog_markdown_not_runtime",
+    "use_scenarios": [
+      "Discovery backlog for news/RSS, satellite, national stats APIs",
+      "Quick audit of keyless alternatives when a feed dies"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 24,
+    "theme": "commodities",
+    "full_name": "AllTick-Official/alltick-realtime-forex-crypto-stock-tick-finance-websocket-api",
+    "stars": 631,
+    "license": null,
+    "one_liner": "AllTick realtime finance WebSocket/REST docs for stocks, forex, crypto, commodities, indices.",
+    "http_api": "free_key_commercial",
+    "use_scenarios": [
+      "Realtime WTI/gold tick for commodities theme layer",
+      "Complement Yahoo delayed prints for Cinema markets dock"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  },
+  {
+    "rank": 25,
+    "theme": "macro_economy",
+    "full_name": "datasets/imf-weo",
+    "stars": 46,
+    "license": null,
+    "one_liner": "Packaged IMF World Economic Outlook database as open dataset (DataHub) for GDP/inflation forecasts.",
+    "http_api": "static_dataset_csv_json_download",
+    "use_scenarios": [
+      "Offline IMF growth/inflation forecasts on country select",
+      "Complement World Bank WDI with WEO outlook vignettes"
+    ],
+    "already_used_guess": false,
+    "type": "candidate"
+  }
+]

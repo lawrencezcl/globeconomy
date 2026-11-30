@@ -72,3 +72,20 @@
 ## 5. 诚实声明
 
 开放源均为**延迟/非交易级**参考数据；商品期货仍无免费可靠无 Key 源，继续用 FX 代理并标明非油价/金价。
+
+---
+
+## 6. 研究子代理补遗（TOP 25 对齐）
+
+完整结构化清单：[`docs/research/github-open-apis-top25.json`](./research/github-open-apis-top25.json)。
+
+相对本轮已落地项，补遗结论：
+
+| 候选 | 动作 |
+|------|------|
+| Fawaz / Nager / CoinGecko / mledoze | 已整合（与研究报告最高杠杆项一致） |
+| World Bank Open Data HTTP | **跟进整合**：`/api/country/[iso].macro` 拉 GDP/通胀/失业/贸易 |
+| Natural Earth | 产品已内置 `ne_110m` GeoJSON，无需再拉 |
+| REST Countries | 云端弃用，继续以 mledoze 为准 |
+| FRED / TickDB / AllTick | 需 Key → 仍延后 |
+| opensdmx / IMF WEO 静态包 | 下一迭代候选（无 Key 但体积/协议更重） |

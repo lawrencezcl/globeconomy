@@ -1,5 +1,6 @@
 import { getCountryMeta } from "@/lib/open-apis/country-meta";
 import { fetchHolidaysForIso3 } from "@/lib/open-apis/nager-holidays";
+import { fetchWorldBankLatest } from "@/lib/open-apis/worldbank";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -14,9 +15,10 @@ export async function GET(
     return Response.json({ error: "iso3 required" }, { status: 400 });
   }
 
-  const [meta, holidays] = await Promise.all([
+  const [meta, holidays, macro] = await Promise.all([
     getCountryMeta(iso),
     fetchHolidaysForIso3(iso, 60),
+    fetchWorldBankLatest(iso),
   ]);
 
   if (!meta) {
@@ -39,11 +41,18 @@ export async function GET(
         countryCode: h.countryCode,
       })),
       holidaySource: "date.nager.at (Nager.Date)",
+      macro: {
+        points: macro.points,
+        source: macro.source,
+        stale: macro.stale,
+        honesty:
+          "Latest non-null observation per indicator from World Bank Open Data (mrnev=1). Not same vintage as offline deep.json.",
+      },
       fetchedAt: new Date().toISOString(),
     },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+        "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=86400",
       },
     },
   );
