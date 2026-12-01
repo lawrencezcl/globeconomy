@@ -192,6 +192,10 @@ export type CryptoPulseSnapshot = {
     hourFee: number;
     source: string;
   } | null;
+  defiTvl?: {
+    chains: { name: string; tvlUsd: number }[];
+    source: string;
+  } | null;
 };
 
 export type SpaceWeatherLiveSnapshot = {
@@ -218,6 +222,12 @@ export type SentimentSnapshot = {
   ecbEur: {
     usdPerEur: number;
     eurPerUsd: number;
+    asOf: string | null;
+    source: string;
+  } | null;
+  ecbRates?: {
+    mroPct: number | null;
+    dfrPct: number | null;
     asOf: string | null;
     source: string;
   } | null;
@@ -634,16 +644,22 @@ async function fetchCoinbaseSpot(pair: string): Promise<CryptoSpot> {
 
 export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
   return withCache("crypto", CACHE_TTL_MS.crypto, async () => {
-    const [{ fetchCoinGeckoMarkets }, { fetchFearGreed }, { fetchMempoolFees }] =
-      await Promise.all([
-        import("@/lib/open-apis/coingecko"),
-        import("@/lib/open-apis/fear-greed"),
-        import("@/lib/open-apis/mempool"),
-      ]);
-    const [gecko, fear, fees] = await Promise.all([
+    const [
+      { fetchCoinGeckoMarkets },
+      { fetchFearGreed },
+      { fetchMempoolFees },
+      { fetchDefiLlamaTopChains },
+    ] = await Promise.all([
+      import("@/lib/open-apis/coingecko"),
+      import("@/lib/open-apis/fear-greed"),
+      import("@/lib/open-apis/mempool"),
+      import("@/lib/open-apis/defillama"),
+    ]);
+    const [gecko, fear, fees, defi] = await Promise.all([
       fetchCoinGeckoMarkets(),
       fetchFearGreed(),
       fetchMempoolFees(),
+      fetchDefiLlamaTopChains(5),
     ]);
     const fearGreed = fear
       ? {
@@ -657,6 +673,15 @@ export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
           fastestFee: fees.fastestFee,
           hourFee: fees.hourFee,
           source: fees.source,
+        }
+      : null;
+    const defiTvl = defi
+      ? {
+          chains: defi.chains.map((c) => ({
+            name: c.name,
+            tvlUsd: c.tvlUsd,
+          })),
+          source: defi.source,
         }
       : null;
 
@@ -674,6 +699,7 @@ export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
         stale: gecko.every((s) => s.amount == null) || undefined,
         fearGreed,
         mempool,
+        defiTvl,
       };
     }
     const spots = await Promise.all([
@@ -688,6 +714,7 @@ export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
       stale: stale || undefined,
       fearGreed,
       mempool,
+      defiTvl,
     };
   });
 }
@@ -718,16 +745,22 @@ export async function fetchSpaceWeather(): Promise<SpaceWeatherLiveSnapshot | nu
 
 export async function fetchSentiment(): Promise<SentimentSnapshot | null> {
   return withCache("sentiment", CACHE_TTL_MS.sentiment, async () => {
-    const [{ fetchFearGreed }, { fetchMempoolFees }, { fetchEcbUsdPerEur }] =
-      await Promise.all([
-        import("@/lib/open-apis/fear-greed"),
-        import("@/lib/open-apis/mempool"),
-        import("@/lib/open-apis/ecb-exr"),
-      ]);
-    const [fear, fees, ecb] = await Promise.all([
+    const [
+      { fetchFearGreed },
+      { fetchMempoolFees },
+      { fetchEcbUsdPerEur },
+      { fetchEcbKeyRates },
+    ] = await Promise.all([
+      import("@/lib/open-apis/fear-greed"),
+      import("@/lib/open-apis/mempool"),
+      import("@/lib/open-apis/ecb-exr"),
+      import("@/lib/open-apis/ecb-rates"),
+    ]);
+    const [fear, fees, ecb, rates] = await Promise.all([
       fetchFearGreed(),
       fetchMempoolFees(),
       fetchEcbUsdPerEur(),
+      fetchEcbKeyRates(),
     ]);
     return {
       fearGreed: fear
@@ -752,7 +785,15 @@ export async function fetchSentiment(): Promise<SentimentSnapshot | null> {
             source: ecb.source,
           }
         : null,
-      stale: !fear && !fees && !ecb,
+      ecbRates: rates
+        ? {
+            mroPct: rates.mroPct,
+            dfrPct: rates.dfrPct,
+            asOf: rates.asOf,
+            source: rates.source,
+          }
+        : null,
+      stale: !fear && !fees && !ecb && !rates,
     };
   });
 }

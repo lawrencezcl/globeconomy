@@ -227,7 +227,7 @@ export function LiveOpsPanelContent({
                 </li>
               ))}
             </ul>
-            {(crypto?.fearGreed || crypto?.mempool) && (
+            {(crypto?.fearGreed || crypto?.mempool || crypto?.defiTvl) && (
               <ul className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {crypto.fearGreed ? (
                   <li className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5">
@@ -248,6 +248,20 @@ export function LiveOpsPanelContent({
                     </span>
                     <span className="ml-1.5 text-zinc-500">
                       ~{crypto.mempool.hourFee}/h
+                    </span>
+                  </li>
+                ) : null}
+                {crypto.defiTvl?.chains?.[0] ? (
+                  <li className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5 tabular-nums sm:col-span-2">
+                    <span className="text-zinc-400">{t("defiTvl")}</span>
+                    <span className="ml-2 font-medium text-white">
+                      {crypto.defiTvl.chains
+                        .slice(0, 3)
+                        .map(
+                          (c) =>
+                            `${c.name} $${(c.tvlUsd / 1e9).toFixed(1)}B`,
+                        )
+                        .join(" · ")}
                     </span>
                   </li>
                 ) : null}
@@ -275,6 +289,25 @@ export function LiveOpsPanelContent({
                       {sentiment.ecbEur.asOf}
                     </span>
                   ) : null}
+                </li>
+              ) : null}
+              {sentiment?.ecbRates &&
+              (sentiment.ecbRates.mroPct != null ||
+                sentiment.ecbRates.dfrPct != null) ? (
+                <li className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5 tabular-nums">
+                  <span className="text-zinc-400">{t("ecbRates")}</span>
+                  <span className="ml-2 font-medium text-white">
+                    {sentiment.ecbRates.mroPct != null
+                      ? `MRO ${sentiment.ecbRates.mroPct.toFixed(2)}%`
+                      : null}
+                    {sentiment.ecbRates.mroPct != null &&
+                    sentiment.ecbRates.dfrPct != null
+                      ? " · "
+                      : null}
+                    {sentiment.ecbRates.dfrPct != null
+                      ? `DFR ${sentiment.ecbRates.dfrPct.toFixed(2)}%`
+                      : null}
+                  </span>
                 </li>
               ) : null}
               {spaceWeather && !spaceWeather.stale ? (

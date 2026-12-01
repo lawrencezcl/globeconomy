@@ -24,6 +24,7 @@ import {
   pulseFactor,
 } from "@/lib/surprise-heartbeat";
 import type { GlobeLivePoint, GlobeLiveRing } from "@/lib/cinema/types";
+import { mountCloudLayer, type CloudLayerHandle } from "@/lib/globe/cloud-layer";
 import { clampGlobePixelRatio } from "@/lib/globe/three-bridge";
 
 type CountryFeature = Feature<Geometry, CountryFeatureProperties>;
@@ -71,11 +72,13 @@ export function GlobeView({
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   const featuresRef = useRef<CountryFeature[]>([]);
+  const cloudsRef = useRef<CloudLayerHandle | null>(null);
   const size = useElementSize(containerRef);
   const features = useCountryFeatures(onCountriesLoaded);
   const [pulsePhase, setPulsePhase] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [ringFlashBoost, setRingFlashBoost] = useState(false);
+  const [globeReady, setGlobeReady] = useState(false);
   const flyTokenRef = useRef(0);
 
   featuresRef.current = features;
@@ -139,6 +142,16 @@ export function GlobeView({
     globe.controls().autoRotateSpeed = constellationEnabled ? 0.15 : 0.35;
     globe.pointOfView({ lat: 20, lng: 105, altitude: 2.2 }, 0);
   }, [features.length, constellationEnabled]);
+
+  useEffect(() => {
+    if (!globeReady || !globeRef.current) return;
+    cloudsRef.current?.dispose();
+    cloudsRef.current = mountCloudLayer(globeRef.current, { reducedMotion });
+    return () => {
+      cloudsRef.current?.dispose();
+      cloudsRef.current = null;
+    };
+  }, [globeReady, reducedMotion]);
 
   useEffect(() => {
     if (!selectedIsoA3 || !globeRef.current) return;
@@ -278,6 +291,7 @@ export function GlobeView({
           arcsTransitionDuration={600}
           onGlobeReady={() => {
             clampGlobePixelRatio(globeRef.current, 1.5);
+            setGlobeReady(true);
           }}
           onPolygonClick={(polygon) => {
             const feature = polygon as CountryFeature;

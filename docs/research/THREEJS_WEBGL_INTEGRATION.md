@@ -133,7 +133,7 @@ components/globe/GlobeFallback2D.tsx    # 无 WebGL：榜单 + 简化地图
 |------|------|------|
 | **W0（研究）** | 本文档；确认栈与 API | **已完成** |
 | **W1** | `webgl-capability` + `GlobeFallback2D`（`?nowebgl=1`） | **已完成（本批）** |
-| **W2** | `onGlobeReady` DPR 钳制（≤1.5）；云层 mesh 仍待 | **DPR 已完成；云层下一批** |
+| **W2** | `onGlobeReady` DPR 钳制（≤1.5）+ 旋转云层 mesh | **已完成** |
 | **W3** | `customLayer`：ISS 实体 / 首都光柱（接 living / ISS API） | 中 |
 | **W4** | `globeMaterial` 夜景/日照（可接 sunrise API） | 中高 |
 | **W5** | 可选：轻量后处理（bloom）开关键；默认关，避软件渲染卡顿 | 高 |
