@@ -165,7 +165,12 @@
     "loading": "正在加载地球…",
     "rankings": "榜单",
     "insights": "洞察",
-    "analyzePrompt": "请先在地球上选中国家，再点「分析」—或在预览面板中打开国家工作台。"
+    "analyzePrompt": "请先在地球上选中国家，再点「分析」—或在预览面板中打开国家工作台。",
+    "fallbackTitle": "二维模式 — 无法使用 WebGL",
+    "fallbackBody": "当前环境无法运行三维地球。可在下方榜单浏览国家；工作台、对比与实时面板仍可用。URL 加 ?nowebgl=1 可强制进入此模式。",
+    "fallbackSearch": "搜索国家…",
+    "fallbackListLabel": "国家榜单",
+    "fallbackEmpty": "无匹配国家。"
   },
   "modes": {
     "explore": "探索",
@@ -392,7 +397,7 @@
     "quakesDayNote": "USGS all_day.geojson—近 24 小时震级前列。",
     "emptyQuakesDay": "USGS 当日 feed 暂无事件。",
     "commodities": "大宗商品代理",
-    "commoditiesNote": "无免密钥商品 API—仅展示 7 日美元交叉汇率变化，非期货价格。",
+    "commoditiesNote": "优先 Yahoo 期货（GC/CL/SI/HG）；不可用时回退 7 日美元汇率漂移—非投资建议。",
     "unknownPlace": "未知区域",
     "emptyQuakes": "当前 USGS 窗口内无显著事件。",
     "news": "国际头条",

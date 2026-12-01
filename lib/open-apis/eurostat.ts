@@ -117,3 +117,74 @@ export async function fetchEurostatHicp(
     return { points: [], source: "Eurostat HICP", stale: true };
   }
 }
+
+export type EurostatUnempPoint = {
+  geo: string;
+  period: string;
+  value: number;
+};
+
+/**
+ * Harmonised unemployment rate (monthly, seasonally adjusted, % active).
+ */
+export async function fetchEurostatUnemployment(
+  iso2: string,
+): Promise<{
+  points: EurostatUnempPoint[];
+  source: string;
+  stale: boolean;
+} | null> {
+  const geo = toEurostatGeo(iso2);
+  if (!geo) return null;
+
+  const url =
+    "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/une_rt_m" +
+    `?format=JSON&lang=EN&geo=${encodeURIComponent(geo)}` +
+    "&s_adj=SA&age=TOTAL&unit=PC_ACT&sex=T&lastTimePeriod=4";
+
+  try {
+    const res = await fetchWithTimeout(url, { timeoutMs: 15_000 });
+    if (!res.ok) {
+      return { points: [], source: "Eurostat unemployment", stale: true };
+    }
+    const body = (await res.json()) as {
+      value?: Record<string, number>;
+      dimension?: {
+        time?: { category?: { index?: Record<string, number> } };
+      };
+      size?: number[];
+      id?: string[];
+    };
+
+    const timeIndex = body.dimension?.time?.category?.index ?? {};
+    const periods = Object.entries(timeIndex).sort((a, b) => a[1] - b[1]);
+    const values = body.value ?? {};
+    const id = body.id ?? [];
+    const size = body.size ?? [];
+    const timeDim = id.indexOf("time");
+    const geoDim = id.indexOf("geo");
+
+    const points: EurostatUnempPoint[] = [];
+    for (const [period, tIdx] of periods) {
+      let flat = 0;
+      let stride = 1;
+      for (let d = id.length - 1; d >= 0; d--) {
+        const idx = d === timeDim ? tIdx : d === geoDim ? 0 : 0;
+        flat += idx * stride;
+        stride *= size[d] ?? 1;
+      }
+      const v = values[String(flat)];
+      if (typeof v === "number" && Number.isFinite(v)) {
+        points.push({ geo, period, value: v });
+      }
+    }
+
+    return {
+      points,
+      source: "Eurostat Dissemination API · une_rt_m",
+      stale: points.length === 0,
+    };
+  } catch {
+    return { points: [], source: "Eurostat unemployment", stale: true };
+  }
+}

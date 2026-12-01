@@ -290,6 +290,11 @@ export function LiveOpsPanelContent({
                   ) : null}
                 </li>
               ) : null}
+              {spaceWeather?.alertHeadline ? (
+                <li className="rounded-md border border-white/8 bg-black/35 px-2 py-1.5 text-[11px] leading-snug text-zinc-300 sm:col-span-2">
+                  {spaceWeather.alertHeadline}
+                </li>
+              ) : null}
             </ul>
             {!sentiment?.ecbEur && (!spaceWeather || spaceWeather.stale) ? (
               <p className="text-zinc-500">{t("empty")}</p>

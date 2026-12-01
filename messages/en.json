@@ -165,7 +165,12 @@
     "loading": "Loading globe…",
     "rankings": "Rankings",
     "insights": "Insights",
-    "analyzePrompt": "Select a country on the globe, then open Analyze again—or use “Open workbench” in the preview panel."
+    "analyzePrompt": "Select a country on the globe, then open Analyze again—or use “Open workbench” in the preview panel.",
+    "fallbackTitle": "2D mode — WebGL unavailable",
+    "fallbackBody": "This device cannot run the 3D globe. Browse ranked countries below; workbench, compare, and live panels still work. Add ?nowebgl=1 to force this mode.",
+    "fallbackSearch": "Search countries…",
+    "fallbackListLabel": "Country rankings",
+    "fallbackEmpty": "No countries matched."
   },
   "modes": {
     "explore": "Explore",
@@ -392,7 +397,7 @@
     "quakesDayNote": "USGS all_day.geojson—top magnitudes in the last 24h window.",
     "emptyQuakesDay": "No events in the USGS all-day feed.",
     "commodities": "Commodities proxy",
-    "commoditiesNote": "No free commodity API without keys—7d USD cross-rate drift only, not futures.",
+    "commoditiesNote": "Yahoo futures when available (GC/CL/SI/HG); otherwise 7d USD FX drift fallback—not investment advice.",
     "unknownPlace": "Unknown region",
     "emptyQuakes": "No significant events in the current USGS window.",
     "news": "World headlines",

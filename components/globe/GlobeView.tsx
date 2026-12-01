@@ -24,6 +24,7 @@ import {
   pulseFactor,
 } from "@/lib/surprise-heartbeat";
 import type { GlobeLivePoint, GlobeLiveRing } from "@/lib/cinema/types";
+import { clampGlobePixelRatio } from "@/lib/globe/three-bridge";
 
 type CountryFeature = Feature<Geometry, CountryFeatureProperties>;
 
@@ -275,6 +276,9 @@ export function GlobeView({
           arcDashGap={0.25}
           arcDashAnimateTime={constellationEnabled ? 2800 : 0}
           arcsTransitionDuration={600}
+          onGlobeReady={() => {
+            clampGlobePixelRatio(globeRef.current, 1.5);
+          }}
           onPolygonClick={(polygon) => {
             const feature = polygon as CountryFeature;
             const props = feature.properties || {};

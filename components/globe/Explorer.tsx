@@ -65,10 +65,19 @@ import {
   type LiveLayerToggles,
 } from "@/lib/cinema/types";
 import { buildGlobeLiveLayers } from "@/lib/cinema/globe-points";
+import { useWebGlCapability } from "@/lib/globe/use-webgl-capability";
 
 const GlobeView = dynamic(
   () =>
     import("@/components/globe/GlobeView").then((m) => m.GlobeView),
+  { ssr: false, loading: () => <GlobeLoading /> },
+);
+
+const GlobeFallback2D = dynamic(
+  () =>
+    import("@/components/globe/GlobeFallback2D").then(
+      (m) => m.GlobeFallback2D,
+    ),
   { ssr: false, loading: () => <GlobeLoading /> },
 );
 
@@ -97,6 +106,7 @@ function ExplorerView() {
   const tGlobe = useTranslations("globe");
   const tModes = useTranslations("modes");
   const tSurprise = useTranslations("surprise");
+  const { ready: webglReady, useGlobe } = useWebGlCapability();
 
   const [countries, setCountries] = useState<CountrySummary[]>([]);
   const [selectedIsoA3, setSelectedIsoA3] = useState<string | null>(null);
@@ -364,22 +374,36 @@ function ExplorerView() {
         liveOpsOpen={liveOpsOpen}
         onGlobeRingFlash={() => setGlobeRingFlashAt(Date.now())}
       />
-      <GlobeView
-        locale={locale}
-        selectedIsoA3={selectedIsoA3}
-        pulseHighlightIso={latestPulseIso3}
-        compareIsos={compareIsos}
-        metric={metric}
-        year={year}
-        heartbeatEnabled={heartbeatEnabled}
-        constellationEnabled={constellationEnabled}
-        livePoints={livePoints}
-        liveRings={liveRings}
-        cinemaGlow={liveLayers.cinema}
-        ringFlashAt={globeRingFlashAt}
-        onCountriesLoaded={onCountriesLoaded}
-        onSelectCountry={({ isoA3, name }) => selectByIso(isoA3, name)}
-      />
+      {!webglReady ? (
+        <GlobeLoading />
+      ) : useGlobe ? (
+        <GlobeView
+          locale={locale}
+          selectedIsoA3={selectedIsoA3}
+          pulseHighlightIso={latestPulseIso3}
+          compareIsos={compareIsos}
+          metric={metric}
+          year={year}
+          heartbeatEnabled={heartbeatEnabled}
+          constellationEnabled={constellationEnabled}
+          livePoints={livePoints}
+          liveRings={liveRings}
+          cinemaGlow={liveLayers.cinema}
+          ringFlashAt={globeRingFlashAt}
+          onCountriesLoaded={onCountriesLoaded}
+          onSelectCountry={({ isoA3, name }) => selectByIso(isoA3, name)}
+        />
+      ) : (
+        <GlobeFallback2D
+          locale={locale}
+          metric={metric}
+          year={year}
+          selectedIsoA3={selectedIsoA3}
+          compareIsos={compareIsos}
+          onCountriesLoaded={onCountriesLoaded}
+          onSelectCountry={({ isoA3, name }) => selectByIso(isoA3, name)}
+        />
+      )}
 
       <LiveTicker />
       <PulseToasts />

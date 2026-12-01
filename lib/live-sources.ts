@@ -78,10 +78,10 @@ export const LIVE_SOURCE_META: LiveSourceMeta[] = [
   },
   {
     id: "commodities",
-    labelEn: "USD drift proxy (Frankfurter 7d — not futures)",
-    labelZh: "美元走势代理（Frankfurter 7 日，非期货）",
+    labelEn: "Commodity futures (Yahoo) + FX drift fallback",
+    labelZh: "商品期货（Yahoo）+ 汇率漂移备援",
     live: true,
-    attribution: "Frankfurter.app",
+    attribution: "Yahoo Finance / Frankfurter",
   },
   {
     id: "spaceWeather",
@@ -199,6 +199,7 @@ export type SpaceWeatherLiveSnapshot = {
   kp: number;
   estimatedKp: number | null;
   kpLabel: string | null;
+  alertHeadline?: string | null;
   source: string;
   stale?: boolean;
 };
@@ -693,19 +694,25 @@ export async function fetchCrypto(): Promise<CryptoPulseSnapshot | null> {
 
 export async function fetchSpaceWeather(): Promise<SpaceWeatherLiveSnapshot | null> {
   return withCache("spaceWeather", CACHE_TTL_MS.spaceWeather, async () => {
-    const { fetchPlanetaryKp } = await import("@/lib/open-apis/noaa-swpc");
-    const kp = await fetchPlanetaryKp();
+    const { fetchPlanetaryKp, fetchLatestSpaceAlert } = await import(
+      "@/lib/open-apis/noaa-swpc"
+    );
+    const [kp, alert] = await Promise.all([
+      fetchPlanetaryKp(),
+      fetchLatestSpaceAlert(),
+    ]);
     if (!kp) {
       return {
         timeTag: "",
         kp: 0,
         estimatedKp: null,
         kpLabel: null,
+        alertHeadline: alert?.headline ?? null,
         source: "NOAA SWPC",
         stale: true,
       };
     }
-    return { ...kp };
+    return { ...kp, alertHeadline: alert?.headline ?? null };
   });
 }
 
@@ -795,8 +802,28 @@ function pctChange(from: number, to: number): number | null {
 
 export async function fetchCommoditiesProxy(): Promise<CommoditiesProxySnapshot | null> {
   return withCache("commodities", CACHE_TTL_MS.commodities, async () => {
+    const { fetchYahooCommodityFutures } = await import(
+      "@/lib/open-apis/yahoo-commodities"
+    );
+    const yahoo = await fetchYahooCommodityFutures();
+    if (!yahoo.stale && yahoo.quotes.some((q) => q.price != null)) {
+      return {
+        points: yahoo.quotes.map((q) => ({
+          id: q.symbol,
+          label: q.label,
+          latest: q.price,
+          changePct7d: q.changePct,
+        })),
+        base: "USD",
+        provider: yahoo.source,
+        honestyNote:
+          "Yahoo Finance unofficial futures (GC/CL/SI/HG). Delayed; not exchange order-book or investment advice.",
+        stale: false,
+      };
+    }
+
     const honestyNote =
-      "No free commodity futures feed (no API key). 7-day USD cross-rate drift via Frankfurter — not oil/gold prices.";
+      "Yahoo futures unavailable — falling back to 7-day USD cross-rate drift via Frankfurter (not oil/gold prices).";
     const end = new Date();
     const start = new Date(end);
     start.setDate(start.getDate() - 7);
