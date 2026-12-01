@@ -75,7 +75,13 @@ export function GlobeFallback2D({
   }, [ranked]);
 
   return (
-    <div className="absolute inset-0 flex flex-col bg-[#030712] px-3 pb-28 pt-24 sm:px-6">
+    <div
+      className={cn(
+        "absolute inset-0 flex flex-col bg-[#030712] px-3 pb-28 sm:px-6",
+        // Clear TopBar; when HudStatStrip is visible, clear that strip too.
+        selectedIsoA3 ? "pt-40 sm:pt-44" : "pt-24",
+      )}
+    >
       <div className="mx-auto w-full max-w-xl space-y-3">
         <div className="rounded-xl border border-amber-500/25 bg-amber-950/40 px-3 py-2.5">
           <p className="text-sm font-medium text-amber-100">{t("fallbackTitle")}</p>
