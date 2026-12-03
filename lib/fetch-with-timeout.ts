@@ -1,4 +1,4 @@
-const DEFAULT_TIMEOUT_MS = 8_000;
+const DEFAULT_TIMEOUT_MS = 6_000;
 
 export async function fetchWithTimeout(
   url: string,
@@ -15,5 +15,25 @@ export async function fetchWithTimeout(
   }
 }
 
+export async function raceDeadline<T>(
+  promise: Promise<T>,
+  ms: number,
+  fallback: T,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms);
+      }),
+    ]);
+  } catch {
+    return fallback;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export const LIVE_API_CACHE =
-  "public, s-maxage=10, stale-while-revalidate=60";
+  "public, s-maxage=15, stale-while-revalidate=60";

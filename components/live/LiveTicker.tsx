@@ -47,7 +47,7 @@ export function LiveTicker({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "live-ticker-bar pointer-events-none absolute inset-x-0 bottom-0 z-30 flex h-9 items-center border-t border-sky-500/25 bg-black/70 backdrop-blur-md",
+        "live-ticker-bar pointer-events-none absolute inset-x-0 bottom-0 z-30 flex h-8 items-center border-t border-sky-500/25 bg-black/70 backdrop-blur-md",
         className,
       )}
       aria-live="polite"
@@ -57,7 +57,7 @@ export function LiveTicker({ className }: { className?: string }) {
         <span
           className={cn(
             "h-1.5 w-1.5 rounded-full",
-            connected ? "bg-emerald-400 live-ticker-pulse" : "bg-amber-400",
+            connected ? "bg-emerald-400 " : "bg-amber-400",
           )}
           aria-hidden
         />

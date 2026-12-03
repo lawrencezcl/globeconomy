@@ -1,163 +1,152 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  fetchIss,
-  fetchQuakes,
+  fetchAirQualityPoints,
+  fetchCommodities,
+  fetchEarthquakes,
+  fetchEonetHazards,
+  fetchFearGreedLive,
+  fetchImfCaPoints,
+  fetchImfCpiPoints,
+  fetchImfGrowthPoints,
+  fetchIssPosition,
+  fetchMaritimePoints,
+  fetchSpaceKpLive,
   fetchWeatherCapitals,
 } from "@/lib/cinema/fetch-live";
 import type {
+  AirQualityGlobePoint,
+  CommodityPoint,
+  EonetGlobePoint,
+  FearGreedPoint,
+  ImfCapitalGlobePoint,
   IssPosition,
+  LiveLayerToggles,
+  MaritimeGlobePoint,
   QuakePoint,
   WeatherCapitalPoint,
 } from "@/lib/cinema/types";
-
-const ISS_POLL_MS = 8000;
-const QUAKE_INTERVAL_MS = 120_000;
-const WEATHER_INTERVAL_MS = 600_000;
-/** Cap React commits so ISS trail + quake layers don't jank the globe. */
-const LIVE_STATE_MIN_MS = 1000;
-const ISS_TRAIL_MAX = 16;
-
-function shallowQuakesEqual(a: QuakePoint[], b: QuakePoint[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i].id !== b[i].id || a[i].time !== b[i].time) return false;
-  }
-  return true;
+function throttleCallback<T extends unknown[]>(
+  fn: (...args: T) => void,
+  waitMs: number,
+) {
+  let last = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pending: T | null = null;
+  return {
+    run: (...args: T) => {
+      const now = Date.now();
+      const rem = waitMs - (now - last);
+      if (rem <= 0) {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        last = now;
+        fn(...args);
+      } else {
+        pending = args;
+        if (!timer) {
+          timer = setTimeout(() => {
+            timer = null;
+            last = Date.now();
+            if (pending) {
+              const p = pending;
+              pending = null;
+              fn(...p);
+            }
+          }, rem);
+        }
+      }
+    },
+    cancel: () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      pending = null;
+    },
+  };
 }
 
-type ThrottledCommitter<T> = {
-  schedule: (value: T, commit: (next: T) => void) => void;
-  cancel: () => void;
-};
+const QUAKES_INTERVAL_MS = 120_000;
+const ISS_INTERVAL_MS = 10_000;
+const ISS_COMMIT_THROTTLE_MS = 1_000;
+const WEATHER_INTERVAL_MS = 300_000;
+const MACRO_INTERVAL_MS = 300_000;
+const ISS_TRAIL_MAX = 14;
 
-function createThrottledCommitter<T>(minMs: number): ThrottledCommitter<T> {
-  let pending: T | undefined;
-  let hasPending = false;
-  let lastCommit = 0;
-  let timer: number | null = null;
-
-  const cancel = () => {
-    if (timer != null) {
-      window.clearTimeout(timer);
-      timer = null;
-    }
-    hasPending = false;
-    pending = undefined;
-  };
-
-  const schedule = (value: T, commit: (next: T) => void) => {
-    pending = value;
-    hasPending = true;
-    const now = Date.now();
-    const elapsed = now - lastCommit;
-    const flush = () => {
-      if (!hasPending || pending === undefined) return;
-      lastCommit = Date.now();
-      hasPending = false;
-      const next = pending;
-      pending = undefined;
-      timer = null;
-      commit(next);
-    };
-    if (elapsed >= minMs) {
-      flush();
-      return;
-    }
-    if (timer == null) {
-      timer = window.setTimeout(flush, minMs - elapsed);
-    }
-  };
-
-  return { schedule, cancel };
-}
-
-export function useGlobeLiveData(opts: {
-  quakes: boolean;
-  weather: boolean;
-  iss: boolean;
-}) {
+export function useGlobeLiveData(layers: LiveLayerToggles) {
   const [quakes, setQuakes] = useState<QuakePoint[]>([]);
   const [iss, setIss] = useState<IssPosition | null>(null);
   const [issTrail, setIssTrail] = useState<IssPosition[]>([]);
   const [weather, setWeather] = useState<WeatherCapitalPoint[]>([]);
+  const [commodities, setCommodities] = useState<CommodityPoint[]>([]);
+  const [fearGreed, setFearGreed] = useState<FearGreedPoint | null>(null);
+  const [imfGrowth, setImfGrowth] = useState<ImfCapitalGlobePoint[]>([]);
+  const [imfCa, setImfCa] = useState<ImfCapitalGlobePoint[]>([]);
+  const [imfCpi, setImfCpi] = useState<ImfCapitalGlobePoint[]>([]);
+  const [airQuality, setAirQuality] = useState<AirQualityGlobePoint[]>([]);
+  const [eonet, setEonet] = useState<EonetGlobePoint[]>([]);
+  const [maritime, setMaritime] = useState<MaritimeGlobePoint[]>([]);
+  const [spaceKp, setSpaceKp] = useState<number | null>(null);
 
-  const quakeCommit = useMemo(
-    () => createThrottledCommitter<QuakePoint[]>(LIVE_STATE_MIN_MS),
-    [],
+  const issCommit = useRef(
+    throttleCallback((pos: IssPosition) => {
+      setIss(pos);
+      setIssTrail((prev) => [...prev, pos].slice(-ISS_TRAIL_MAX));
+    }, ISS_COMMIT_THROTTLE_MS),
   );
-  const issCommit = useMemo(
-    () =>
-      createThrottledCommitter<{
-        current: IssPosition;
-        trail: IssPosition[];
-      }>(LIVE_STATE_MIN_MS),
-    [],
-  );
-
-  const issTrailRef = useRef<IssPosition[]>([]);
 
   useEffect(() => {
-    if (!opts.quakes) return;
+    if (!layers.quakes) {
+      setQuakes([]);
+      return;
+    }
     let cancelled = false;
     const load = () => {
-      fetchQuakes().then((q) => {
-        if (cancelled) return;
-        quakeCommit.schedule(q, (next) => {
-          setQuakes((prev) => (shallowQuakesEqual(prev, next) ? prev : next));
-        });
+      fetchEarthquakes().then((q) => {
+        if (!cancelled) setQuakes(q);
       });
     };
     load();
-    const id = window.setInterval(load, QUAKE_INTERVAL_MS);
+    const id = window.setInterval(load, QUAKES_INTERVAL_MS);
     return () => {
       cancelled = true;
-      quakeCommit.cancel();
       window.clearInterval(id);
     };
-  }, [opts.quakes, quakeCommit]);
+  }, [layers.quakes]);
 
   useEffect(() => {
-    if (!opts.iss) {
-      issTrailRef.current = [];
+    const commit = issCommit.current;
+    if (!layers.iss) {
+      commit.cancel();
+      setIss(null);
       setIssTrail([]);
       return;
     }
     let cancelled = false;
-    const pushTrail = (p: IssPosition) => {
-      const trail = [...issTrailRef.current, p].slice(-ISS_TRAIL_MAX);
-      issTrailRef.current = trail;
-      return trail;
-    };
     const load = () => {
-      fetchIss().then((p) => {
-        if (cancelled || !p) return;
-        const trail = pushTrail(p);
-        issCommit.schedule({ current: p, trail }, ({ current, trail: t }) => {
-          setIss((prev) =>
-            prev &&
-            prev.lat === current.lat &&
-            prev.lng === current.lng &&
-            prev.timestamp === current.timestamp
-              ? prev
-              : current,
-          );
-          setIssTrail(t);
-        });
+      fetchIssPosition().then((pos) => {
+        if (cancelled || !pos) return;
+        commit.run(pos);
       });
     };
     load();
-    const id = window.setInterval(load, ISS_POLL_MS);
+    const id = window.setInterval(load, ISS_INTERVAL_MS);
     return () => {
       cancelled = true;
-      issCommit.cancel();
+      commit.cancel();
       window.clearInterval(id);
     };
-  }, [opts.iss, issCommit]);
+  }, [layers.iss]);
 
   useEffect(() => {
-    if (!opts.weather) return;
+    if (!layers.weather) {
+      setWeather([]);
+      return;
+    }
     let cancelled = false;
     const load = () => {
       fetchWeatherCapitals().then((w) => {
@@ -170,7 +159,172 @@ export function useGlobeLiveData(opts: {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [opts.weather]);
+  }, [layers.weather]);
 
-  return { quakes, iss, issTrail, weather };
+  useEffect(() => {
+    if (!layers.commodities) {
+      setCommodities([]);
+      return;
+    }
+    let cancelled = false;
+    const load = () => {
+      fetchCommodities().then((c) => {
+        if (!cancelled) setCommodities(c);
+      });
+    };
+    load();
+    const id = window.setInterval(load, MACRO_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [layers.commodities]);
+
+  useEffect(() => {
+    if (!layers.feargreed) {
+      setFearGreed(null);
+      return;
+    }
+    let cancelled = false;
+    const load = () => {
+      fetchFearGreedLive().then((fg) => {
+        if (!cancelled) setFearGreed(fg);
+      });
+    };
+    load();
+    const id = window.setInterval(load, MACRO_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [layers.feargreed]);
+
+  useEffect(() => {
+    if (!layers.imfgrowth) {
+      setImfGrowth([]);
+      return;
+    }
+    let cancelled = false;
+    fetchImfGrowthPoints().then((pts) => {
+      if (!cancelled) setImfGrowth(pts);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [layers.imfgrowth]);
+
+  useEffect(() => {
+    if (!layers.imfca) {
+      setImfCa([]);
+      return;
+    }
+    let cancelled = false;
+    fetchImfCaPoints().then((pts) => {
+      if (!cancelled) setImfCa(pts);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [layers.imfca]);
+
+  useEffect(() => {
+    if (!layers.imfcpi) {
+      setImfCpi([]);
+      return;
+    }
+    let cancelled = false;
+    fetchImfCpiPoints().then((pts) => {
+      if (!cancelled) setImfCpi(pts);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [layers.imfcpi]);
+
+  useEffect(() => {
+    if (!layers.air) {
+      setAirQuality([]);
+      return;
+    }
+    let cancelled = false;
+    const load = () => {
+      fetchAirQualityPoints().then((pts) => {
+        if (!cancelled) setAirQuality(pts);
+      });
+    };
+    load();
+    const id = window.setInterval(load, MACRO_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [layers.air]);
+
+  useEffect(() => {
+    if (!layers.eonet) {
+      setEonet([]);
+      return;
+    }
+    let cancelled = false;
+    const load = () => {
+      fetchEonetHazards().then((evs) => {
+        if (!cancelled) setEonet(evs);
+      });
+    };
+    load();
+    const id = window.setInterval(load, MACRO_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [layers.eonet]);
+
+  useEffect(() => {
+    if (!layers.maritime) {
+      setMaritime([]);
+      return;
+    }
+    let cancelled = false;
+    const load = () => {
+      fetchMaritimePoints().then((pts) => {
+        if (!cancelled) setMaritime(pts);
+      });
+    };
+    load();
+    const id = window.setInterval(load, MACRO_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [layers.maritime]);
+
+  useEffect(() => {
+    if (!layers.aurora) {
+      setSpaceKp(null);
+      return;
+    }
+    let cancelled = false;
+    fetchSpaceKpLive().then((kp) => {
+      if (!cancelled) setSpaceKp(kp);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [layers.aurora]);
+
+  return {
+    quakes,
+    iss,
+    issTrail,
+    weather,
+    commodities,
+    fearGreed,
+    imfGrowth,
+    imfCa,
+    imfCpi,
+    airQuality,
+    eonet,
+    maritime,
+    spaceKp,
+  };
 }

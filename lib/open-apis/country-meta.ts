@@ -87,7 +87,7 @@ function mapRow(c: MledozeCountry): CountryMeta | null {
 async function loadIndex(): Promise<Map<string, CountryMeta>> {
   const url =
     "https://cdn.jsdelivr.net/gh/mledoze/countries@master/countries.json";
-  const res = await fetchWithTimeout(url, { timeoutMs: 20_000 });
+  const res = await fetchWithTimeout(url, { timeoutMs: 6_000 });
   if (!res.ok) throw new Error(`countries ${res.status}`);
   const rows = (await res.json()) as MledozeCountry[];
   const map = new Map<string, CountryMeta>();

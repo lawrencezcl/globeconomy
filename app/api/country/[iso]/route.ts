@@ -1,3 +1,4 @@
+import { raceDeadline } from "@/lib/fetch-with-timeout";
 import { getCountryMeta } from "@/lib/open-apis/country-meta";
 import {
   fetchEurostatHicp,
@@ -22,11 +23,19 @@ export async function GET(
   }
 
   const [meta, holidays, macro, imf, trade] = await Promise.all([
-    getCountryMeta(iso),
-    fetchHolidaysForIso3(iso, 60),
-    fetchWorldBankLatest(iso),
-    fetchImfWeoForIso3(iso),
-    fetchComtradeAnnualImports(iso),
+    raceDeadline(getCountryMeta(iso), 4_500, null),
+    raceDeadline(fetchHolidaysForIso3(iso, 60), 3_500, []),
+    raceDeadline(fetchWorldBankLatest(iso), 4_500, {
+      points: [],
+      source: "World Bank Open Data API v2",
+      stale: true,
+    }),
+    raceDeadline(fetchImfWeoForIso3(iso), 5_500, {
+      points: [],
+      source: "IMF DataMapper · World Economic Outlook",
+      stale: true,
+    }),
+    raceDeadline(fetchComtradeAnnualImports(iso), 4_000, null),
   ]);
 
   if (!meta) {
@@ -40,8 +49,8 @@ export async function GET(
   }
 
   const [eurostat, euroUnemp] = await Promise.all([
-    fetchEurostatHicp(meta.iso2),
-    fetchEurostatUnemployment(meta.iso2),
+    raceDeadline(fetchEurostatHicp(meta.iso2), 3_500, null),
+    raceDeadline(fetchEurostatUnemployment(meta.iso2), 3_500, null),
   ]);
 
   return Response.json(

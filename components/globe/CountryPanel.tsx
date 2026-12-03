@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { ExternalLink, Globe2, Calculator } from "lucide-react";
 import { LivingBoard } from "@/components/live/LivingBoard";
 import {
   Sheet,
@@ -26,6 +27,9 @@ import {
   anonymousContext,
   entitlements,
 } from "@/lib/entitlements";
+import { currencyForIso3 } from "@/lib/living-currency";
+import { computeLivingFx } from "@/lib/living-fx";
+import type { WikiCountryBrief } from "@/lib/open-apis/wikipedia";
 
 type CountryPanelProps = {
   open: boolean;
@@ -47,7 +51,6 @@ const PREVIEW_METRICS: { id: MetricId; labelKey: string }[] = [
   { id: "priceLevel", labelKey: "priceLevel" },
 ];
 
-/** Prefer exact year; else nearest earlier observation in series. */
 function valueNearYear(iso: string, metricId: MetricId, year: number): {
   value: number | null;
   year: number | null;
@@ -77,6 +80,9 @@ export function CountryPanel({
   const tLiving = useTranslations("living");
   const tCc = useTranslations("commandCenter");
   const [livingOpen, setLivingOpen] = useState(false);
+  const [wiki, setWiki] = useState<WikiCountryBrief | null>(null);
+  const [fxRates, setFxRates] = useState<Record<string, number> | null>(null);
+  const [usdInput, setUsdInput] = useState("100");
   const locale = useLocale();
   const ctx = anonymousContext();
   const limit = entitlements.compare.limit(ctx);
@@ -93,6 +99,60 @@ export function CountryPanel({
       ? getWorldPercentile(isoA3, metric, focus.year)
       : null;
 
+  useEffect(() => {
+    if (!open || !isoA3 || !countryName) {
+      setWiki(null);
+      return;
+    }
+    let cancelled = false;
+    const params = new URLSearchParams({ name: countryName, locale });
+    fetch(`/api/wiki/${encodeURIComponent(isoA3)}?${params.toString()}`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ brief?: WikiCountryBrief | null }>) : null))
+      .then((d) => {
+        if (!cancelled) setWiki(d?.brief ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setWiki(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, isoA3, countryName, locale]);
+
+  useEffect(() => {
+    if (!open || fxRates) return;
+    let cancelled = false;
+    fetch("/api/cinema/fx")
+      .then((r) => (r.ok ? (r.json() as Promise<{ rates?: Record<string, number> }>) : null))
+      .then((d) => {
+        if (!cancelled && d?.rates) setFxRates(d.rates);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, fxRates]);
+
+  const currency = isoA3 ? currencyForIso3(isoA3) : null;
+  const usdRate = useMemo(() => {
+    if (!currency) return null;
+    if (currency === "USD") return 1;
+    return fxRates?.[currency] ?? null;
+  }, [currency, fxRates]);
+
+  const priceLevelVal = isoA3
+    ? valueNearYear(isoA3, "priceLevel", year).value
+    : null;
+
+  const fxCalc = useMemo(() => {
+    const num = Number.parseFloat(usdInput);
+    return computeLivingFx({
+      usdAmount: Number.isFinite(num) ? num : 100,
+      usdToLocalRate: usdRate,
+      priceLevelIndex: priceLevelVal,
+    });
+  }, [usdInput, usdRate, priceLevelVal]);
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={side} className="overflow-y-auto">
@@ -107,9 +167,41 @@ export function CountryPanel({
             )}
           </SheetDescription>
         </SheetHeader>
-
         {isoA3 && (
           <div className="space-y-4 px-6 pb-6">
+            {wiki && (
+              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-200">
+                    <Globe2 className="h-3.5 w-3.5 text-sky-400" aria-hidden />
+                    {t("wikiTitle")}
+                  </span>
+                  <a
+                    href={wiki.pageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[10px] text-sky-300 hover:underline"
+                  >
+                    {t("wikiReadMore")}
+                    <ExternalLink className="h-3 w-3" aria-hidden />
+                  </a>
+                </div>
+                <div className="flex gap-2.5">
+                  {wiki.thumbnailUrl && (
+                    <img
+                      src={wiki.thumbnailUrl}
+                      alt={wiki.title}
+                      referrerPolicy="no-referrer"
+                      className="h-12 w-16 shrink-0 rounded border border-white/10 object-cover"
+                    />
+                  )}
+                  <p className="line-clamp-3 text-[11px] leading-relaxed text-zinc-300">
+                    {wiki.extract}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {PREVIEW_METRICS.map(({ id, labelKey }) => {
               const { value, year: y } = valueNearYear(isoA3, id, year);
               return (
@@ -128,6 +220,57 @@ export function CountryPanel({
             })}
             <MetricRow label={t("year")} value={String(year)} />
 
+            {(fxCalc.localAmount != null || fxCalc.pppEquivalentUsd != null) && (
+              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-sky-200">
+                  <Calculator className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
+                  {t("fxCalcTitle")}
+                </p>
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="fx-calc-usd"
+                    className="text-[11px] text-zinc-400"
+                  >
+                    {t("fxCalcUsd")}
+                  </label>
+                  <input
+                    id="fx-calc-usd"
+                    type="number"
+                    min={1}
+                    max={1000000}
+                    value={usdInput}
+                    onChange={(e) => setUsdInput(e.target.value)}
+                    className="w-24 rounded border border-white/15 bg-black/50 px-2 py-1 font-mono text-xs tabular-nums text-white focus:border-sky-400 focus:outline-none"
+                  />
+                </div>
+                <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded bg-black/35 px-2 py-1.5">
+                    <span className="block text-[10px] text-zinc-400">
+                      {t("fxCalcLocal")}
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums text-white">
+                      {fxCalc.localAmount != null && currency
+                        ? `${fxCalc.localAmount.toLocaleString()} ${currency}`
+                        : "—"}
+                    </span>
+                  </div>
+                  <div className="rounded bg-black/35 px-2 py-1.5">
+                    <span className="block text-[10px] text-zinc-400">
+                      {t("fxCalcPpp")}
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums text-emerald-300">
+                      {fxCalc.pppEquivalentUsd != null
+                        ? `$${fxCalc.pppEquivalentUsd.toLocaleString()} US eq.`
+                        : "—"}
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-1.5 text-[10px] text-zinc-500">
+                  {t("fxCalcNote")}
+                </p>
+              </div>
+            )}
+
             <Button
               type="button"
               className="w-full border-sky-500/30 bg-sky-950/40 text-sky-100 shadow-[0_0_20px_-8px_rgba(56,189,248,0.5)] hover:bg-sky-900/50"
@@ -136,7 +279,6 @@ export function CountryPanel({
             >
               {tLiving("openLivingNow")}
             </Button>
-
             {onFocusLive ? (
               <Button
                 type="button"
@@ -147,13 +289,11 @@ export function CountryPanel({
                 {tCc("focusLive")}
               </Button>
             ) : null}
-
             <Link href={`/c/${isoA3}`} className="block">
               <Button type="button" className="w-full" variant="default">
                 {t("openWorkbench")}
               </Button>
             </Link>
-
             <div className="pt-1">
               {inCompare ? (
                 <Button
@@ -178,7 +318,6 @@ export function CountryPanel({
                 </Button>
               )}
             </div>
-
             <p className="text-xs leading-relaxed text-zinc-500">
               {t("mockNote")}
             </p>

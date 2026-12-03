@@ -81,27 +81,27 @@ export function TopBar({
   }
 
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-start justify-between gap-3 p-3 sm:p-4">
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-start justify-between gap-2 p-2.5 sm:gap-3 sm:p-4">
       <button
         type="button"
         title={tSurprise("brandHint")}
         aria-label={brand("name")}
-        className="pointer-events-auto glass-panel px-3.5 py-2.5 text-left transition-colors hover:border-sky-400/30"
+        className="pointer-events-auto glass-panel shrink-0 px-2.5 py-2 text-left transition-colors hover:border-sky-400/30 sm:px-3.5 sm:py-2.5"
         onClick={onBrandClick}
         onPointerDown={onBrandPointerDown}
         onPointerUp={clearLongPress}
         onPointerLeave={clearLongPress}
         onPointerCancel={clearLongPress}
       >
-        <p className="text-sm font-semibold tracking-wide text-zinc-50">
+        <p className="text-xs font-semibold tracking-wide text-zinc-50 sm:text-sm">
           {brand("name")}
         </p>
-        <p className="text-[10px] tracking-[0.12em] text-sky-300/85">
+        <p className="hidden text-[10px] tracking-[0.12em] text-sky-300/85 sm:block">
           {brand("tagline")}
         </p>
       </button>
 
-      <div className="pointer-events-auto relative w-full max-w-sm">
+      <div className="pointer-events-auto relative min-w-0 flex-1 max-w-sm">
         <div className="relative glass-panel-subtle">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <Input
@@ -114,6 +114,18 @@ export function TopBar({
             onBlur={() => {
               // Allow click on result before closing
               window.setTimeout(() => setOpen(false), 120);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && results.length > 0) {
+                e.preventDefault();
+                const first = results[0];
+                const label = locale.startsWith("zh") ? first.nameZh : first.nameEn;
+                onSelectCountry(first.isoA3);
+                setQuery(label);
+                setOpen(false);
+              } else if (e.key === "Escape") {
+                setOpen(false);
+              }
             }}
             placeholder={t("searchPlaceholder")}
             className="border-0 bg-transparent pl-9 shadow-none focus-visible:ring-0"

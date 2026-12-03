@@ -135,12 +135,21 @@ function ExplorerView() {
     setLiveLayers((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
-  const { quakes, iss, issTrail, weather } = useGlobeLiveData({
-    quakes: liveLayers.quakes,
-    weather: liveLayers.weather,
-    iss: liveLayers.iss,
-  });
-
+  const {
+    quakes,
+    iss,
+    issTrail,
+    weather,
+    commodities,
+    fearGreed,
+    imfGrowth,
+    imfCa,
+    imfCpi,
+    airQuality,
+    eonet,
+    maritime,
+    spaceKp,
+  } = useGlobeLiveData(liveLayers);
   const { points: livePoints, rings: liveRings } = useMemo(
     () =>
       buildGlobeLiveLayers({
@@ -148,21 +157,46 @@ function ExplorerView() {
         iss,
         issTrail,
         weather,
+        commodities,
+        fearGreed,
+        imfGrowth,
+        imfCa,
+        imfCpi,
+        airQuality,
+        eonet,
+        maritime,
+        spaceKp,
         showQuakes: liveLayers.quakes,
         showWeather: liveLayers.weather,
         showIss: liveLayers.iss,
+        showCommodities: liveLayers.commodities,
+        showFearGreed: liveLayers.feargreed,
+        showCapitals: liveLayers.capitals,
+        showImfGrowth: liveLayers.imfgrowth,
+        showImfCa: liveLayers.imfca,
+        showImfCpi: liveLayers.imfcpi,
+        showAir: liveLayers.air,
+        showEonet: liveLayers.eonet,
+        showMaritime: liveLayers.maritime,
+        showAurora: liveLayers.aurora,
       }),
     [
       quakes,
       iss,
       issTrail,
       weather,
-      liveLayers.quakes,
-      liveLayers.weather,
-      liveLayers.iss,
+      commodities,
+      fearGreed,
+      imfGrowth,
+      imfCa,
+      imfCpi,
+      airQuality,
+      eonet,
+      maritime,
+      spaceKp,
+      liveLayers,
     ],
   );
-
   const latestQuakeSignal = useMemo(() => {
     if (!quakes.length) return null;
     const newest = quakes.reduce((a, b) => (b.time > a.time ? b : a));
@@ -177,16 +211,29 @@ function ExplorerView() {
 
   const openCommandCenter = useCallback(
     (tab: CommandCenterTab = "ops") => {
+      setPanelOpen(false);
       setCommandCenterTab(tab);
       setCommandCenterOpen(true);
     },
     [],
   );
 
+  const toggleCommandCenterTab = useCallback(
+    (tab: CommandCenterTab) => {
+      setPanelOpen(false);
+      if (commandCenterOpen && commandCenterTab === tab) {
+        setCommandCenterOpen(false);
+      } else {
+        setCommandCenterTab(tab);
+        setCommandCenterOpen(true);
+      }
+    },
+    [commandCenterOpen, commandCenterTab],
+  );
+
   const toggleCommandCenterOps = useCallback(() => {
-    setCommandCenterTab("ops");
-    setCommandCenterOpen((v) => !v);
-  }, []);
+    toggleCommandCenterTab("ops");
+  }, [toggleCommandCenterTab]);
 
   useCommandCenterShortcut(() => openCommandCenter("ops"));
 
@@ -309,6 +356,7 @@ function ExplorerView() {
             : isoA3,
         );
       }
+      setCommandCenterOpen(false);
       setPanelOpen(true);
     },
     [countries, locale],
@@ -386,8 +434,14 @@ function ExplorerView() {
           year={year}
           heartbeatEnabled={heartbeatEnabled}
           constellationEnabled={constellationEnabled}
+          tradeArcsEnabled={liveLayers.tradearcs}
+          maritimeArcsEnabled={liveLayers.maritime}
+          maritimePoints={maritime}
           livePoints={livePoints}
           liveRings={liveRings}
+          showIssMesh={liveLayers.iss}
+          dayNightEnabled={liveLayers.daynight}
+          bloomEnabled={liveLayers.bloom}
           cinemaGlow={liveLayers.cinema}
           ringFlashAt={globeRingFlashAt}
           onCountriesLoaded={onCountriesLoaded}
@@ -470,7 +524,7 @@ function ExplorerView() {
       <div
         className={cn(
           // Keep a stable top so Markets / year controls do not jump when a country is selected
-          "pointer-events-none absolute left-3 top-[7.75rem] z-40 flex flex-col gap-2 sm:left-4",
+          "pointer-events-none absolute left-3 top-[7.25rem] z-40 flex w-[min(calc(100vw-1.5rem),22rem)] flex-col gap-2 sm:left-4",
         )}
       >
         <div className="pointer-events-auto glass-panel-subtle flex p-1">
@@ -502,7 +556,7 @@ function ExplorerView() {
             onPlayingChange={setPlaying}
           />
         </div>
-        <div className="pointer-events-auto flex gap-2">
+        <div className="pointer-events-auto flex flex-wrap gap-1.5">
           <Button
             type="button"
             size="sm"
@@ -525,7 +579,7 @@ function ExplorerView() {
           </Button>
           <MarketsToggle
             active={commandCenterOpen && commandCenterTab === "markets"}
-            onClick={() => openCommandCenter("markets")}
+            onClick={() => toggleCommandCenterTab("markets")}
           />
           <LiveOpsToggle
             active={commandCenterOpen && commandCenterTab === "ops"}
@@ -547,7 +601,7 @@ function ExplorerView() {
         marketsRegion={marketRegionForIso(selectedIsoA3)}
       />
 
-      <DimensionPulseStrip enabled={!commandCenterOpen} />
+      <DimensionPulseStrip enabled={!commandCenterOpen && !panelOpen} />
 
       {mode === "analyze" && !selectedIsoA3 && (
         <p className="pointer-events-none absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-md border border-amber-500/30 bg-amber-950/60 px-3 py-2 text-xs text-amber-100">
@@ -561,12 +615,14 @@ function ExplorerView() {
         onChange={(m) => syncUrl({ metric: m, year: defaultMapYear(m) })}
       />
 
-      <div className="pointer-events-auto absolute bottom-4 right-3 z-[60] sm:right-4 sm:bottom-[6.5rem]">
-        <HeartbeatMode
-          active={heartbeatEnabled}
-          onToggle={() => setHeartbeatEnabled((v) => !v)}
-        />
-      </div>
+      {!commandCenterOpen && !panelOpen && compareIsos.length === 0 && (
+        <div className="pointer-events-auto absolute bottom-[11.25rem] right-3 z-[55] sm:right-4 sm:bottom-11">
+          <HeartbeatMode
+            active={heartbeatEnabled}
+            onToggle={() => setHeartbeatEnabled((v) => !v)}
+          />
+        </div>
+      )}
 
       <CompareTray
         compareIsos={compareIsos}
@@ -578,11 +634,7 @@ function ExplorerView() {
         onClear={() => syncUrl({ compare: [] })}
       />
 
-      {compareIsos.length === 0 && (
-        <p className="pointer-events-none absolute bottom-12 left-1/2 z-20 hidden -translate-x-1/2 rounded-md border border-white/10 bg-black/45 px-3 py-1.5 text-xs text-zinc-300 backdrop-blur-md sm:block">
-          {tGlobe("hint")}
-        </p>
-      )}
+
 
       <CountryPanel
         open={panelOpen}

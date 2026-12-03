@@ -10,6 +10,7 @@ import { LivingPowerStrip } from "@/components/live/LivingPowerStrip";
 import { LivingBoardContent } from "@/components/live/LivingBoard";
 import { RegionalMarketsBoard } from "@/components/live/RegionalMarketsBoard";
 import { FinanceNewsRail } from "@/components/live/FinanceNewsRail";
+import { PolymarketBoard } from "@/components/live/PolymarketBoard";
 import { cn } from "@/lib/utils";
 import type { MarketRegion } from "@/lib/markets/regions";
 
@@ -85,7 +86,7 @@ export function CommandCenterDock({
         "pointer-events-auto z-[58] flex flex-col command-dock-shell motion-safe:animate-slide-up",
         mobile
           ? "fixed inset-x-0 bottom-0 max-h-[48vh] rounded-t-2xl border-t border-sky-400/20"
-          : "absolute bottom-4 right-3 w-[min(100vw-1.5rem,26rem)] sm:right-4 sm:bottom-[6.5rem]",
+          : "absolute right-3 top-[4.75rem] bottom-[5.25rem] w-[min(100vw-1.5rem,27.5rem)] sm:right-4",
       )}
       role="region"
       aria-label={t("title")}
@@ -97,9 +98,7 @@ export function CommandCenterDock({
         )}
       >
         <header className="flex shrink-0 items-center gap-2 border-b border-sky-400/10 px-2 py-2">
-          <span className="hidden shrink-0 px-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500 sm:inline">
-            {t("title")}
-          </span>
+
           <div
             className="flex min-w-0 flex-1 justify-center gap-0.5 sm:justify-start"
             role="tablist"
@@ -111,7 +110,7 @@ export function CommandCenterDock({
                 role="tab"
                 aria-selected={tab === id}
                 className={cn(
-                  "command-dock-tab flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors",
+                  "command-dock-tab whitespace-nowrap shrink-0 flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors",
                   tab === id
                     ? "bg-sky-500/20 text-sky-100"
                     : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200",
@@ -158,6 +157,7 @@ export function CommandCenterDock({
           ) : null}
           {tab === "markets" ? (
             <div className="flex flex-col gap-3 px-0.5">
+              <PolymarketBoard />
               <RegionalMarketsBoard
                 open={open && tab === "markets"}
                 onOpenChange={(next) => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,6 +11,15 @@ import {
 } from "@/lib/choropleth";
 import { cn } from "@/lib/utils";
 
+const PRIMARY_METRICS: ChoroplethMetric[] = [
+  "gdpPerCapitaUsd",
+  "gdpPerCapitaPppUsd",
+  "gdpUsd",
+  "gdpGrowthPct",
+  "cpiInflationPct",
+  "unemploymentPct",
+];
+
 type MetricSwitcherProps = {
   metric: ChoroplethMetric;
   year?: number;
@@ -17,43 +28,68 @@ type MetricSwitcherProps = {
 
 export function MetricSwitcher({ metric, year, onChange }: MetricSwitcherProps) {
   const t = useTranslations("metrics");
+  const [showAll, setShowAll] = useState(false);
   const legend = legendStops(metric, year);
 
+  const visibleMetrics = showAll
+    ? CHOROPLETH_METRICS
+    : PRIMARY_METRICS.includes(metric)
+      ? PRIMARY_METRICS
+      : [...PRIMARY_METRICS.slice(0, 5), metric];
+
   return (
-    <div className="pointer-events-auto glass-panel absolute bottom-4 left-3 z-[60] w-[min(100%-1.5rem,20rem)] p-3.5 sm:left-4 motion-safe:animate-fade-in">
-      <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-        {t("label")}
-      </p>
-      <div className="max-h-24 overflow-y-auto">
-        <div className="flex flex-wrap gap-1">
-          {CHOROPLETH_METRICS.map((m) => (
-            <Button
-              key={m}
-              type="button"
-              size="sm"
-              variant={metric === m ? "default" : "ghost"}
-              className={cn(
-                "h-7 px-2 text-[10px]",
-                metric === m &&
-                  "shadow-sm shadow-sky-900/40 motion-safe:toggle-glow-pulse",
-                metric !== m && "text-zinc-300",
-              )}
-              onClick={() => onChange(m)}
-              aria-pressed={metric === m}
-            >
-              {t(m as "gdpPerCapitaUsd")}
-            </Button>
-          ))}
-        </div>
+    <div className="pointer-events-auto glass-panel absolute bottom-10 left-3 z-[55] w-[min(calc(100vw-1.5rem),22.5rem)] p-3 sm:bottom-11 sm:left-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold tracking-wide text-zinc-300">
+          {t("label")}
+        </p>
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="inline-flex items-center gap-0.5 text-[11px] text-sky-300 hover:text-sky-200"
+          aria-expanded={showAll}
+        >
+          <span>{showAll ? "6" : `${CHOROPLETH_METRICS.length}`}</span>
+          {showAll ? (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+          ) : (
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden />
+          )}
+        </button>
       </div>
-      <div className="mt-3 flex items-center gap-2">
-        <span className="text-[10px] text-zinc-500">{legend.labelLow}</span>
+      <div className="grid grid-cols-3 gap-1">
+        {visibleMetrics.map((m) => (
+          <Button
+            key={m}
+            type="button"
+            size="sm"
+            variant={metric === m ? "default" : "ghost"}
+            className={cn(
+              "h-7 justify-start truncate px-2 text-[11px]",
+              metric === m
+                ? "shadow-sm shadow-sky-900/40"
+                : "text-zinc-300 hover:bg-white/10",
+            )}
+            onClick={() => onChange(m)}
+            aria-pressed={metric === m}
+            title={t(m as "gdpPerCapitaUsd")}
+          >
+            <span className="truncate">{t(m as "gdpPerCapitaUsd")}</span>
+          </Button>
+        ))}
+      </div>
+      <div className="mt-2.5 flex items-center gap-2">
+        <span className="font-mono text-[10px] tabular-nums text-zinc-400">
+          {legend.labelLow}
+        </span>
         <div className="flex h-2 flex-1 overflow-hidden rounded-sm">
           {legend.colors.map((c, i) => (
             <div key={i} className="h-full flex-1" style={{ background: c }} />
           ))}
         </div>
-        <span className="text-[10px] text-zinc-500">{legend.labelHigh}</span>
+        <span className="font-mono text-[10px] tabular-nums text-zinc-400">
+          {legend.labelHigh}
+        </span>
       </div>
     </div>
   );

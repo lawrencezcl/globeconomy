@@ -5,63 +5,57 @@ import { useTranslations } from "next-intl";
 import { FlipValue } from "@/components/live/FlipValue";
 import { MiniSpark } from "@/components/live/MiniSpark";
 import { cn } from "@/lib/utils";
-import type { MarketsPayload } from "@/lib/markets/aggregate";
 import type { LiveBundle } from "@/lib/live-sources";
+import type { MarketsPayload } from "@/lib/markets/aggregate";
+import type { MacroPredictionMarket } from "@/lib/open-apis/polymarket";
 
 type Chip = {
   id: string;
   label: string;
   value: string;
-  spark?: number[];
   up?: boolean;
+  spark?: number[];
 };
 
-/**
- * Thin multi-dimension pulse — Equities Δ / FX / Quakes / ISS lat.
- * One job: ambient live awareness without cluttering the globe hero.
- */
 export function DimensionPulseStrip({
-  className,
   enabled = true,
+  className,
 }: {
-  className?: string;
   enabled?: boolean;
+  className?: string;
 }) {
   const t = useTranslations("dimensions");
   const [chips, setChips] = useState<Chip[]>([]);
 
   const load = useCallback(async () => {
     try {
-      const [mRes, lRes] = await Promise.all([
+      const [mRes, lRes, pRes] = await Promise.all([
         fetch("/api/markets?region=americas", { cache: "no-store" }),
         fetch("/api/live", { cache: "no-store" }),
+        fetch("/api/polymarket", { cache: "no-store" }),
       ]);
-      const markets = mRes.ok
-        ? ((await mRes.json()) as MarketsPayload)
-        : null;
+      const markets = mRes.ok ? ((await mRes.json()) as MarketsPayload) : null;
       const live = lRes.ok ? ((await lRes.json()) as LiveBundle) : null;
+      const poly = pRes.ok
+        ? ((await pRes.json()) as { items?: MacroPredictionMarket[] })
+        : null;
 
       const next: Chip[] = [];
 
-      // 1) Equities Δ
       const eq = markets?.equities?.[0];
-      if (eq?.price != null) {
-        const delta =
-          eq.changePct != null
-            ? `${eq.changePct >= 0 ? "+" : ""}${eq.changePct.toFixed(2)}%`
-            : "—";
+      if (eq && eq.changePct != null) {
+        const sign = eq.changePct > 0 ? "+" : "";
         next.push({
           id: "eq",
           label: t("equities"),
-          value: delta,
-          spark: eq.spark?.length ? eq.spark : undefined,
-          up: (eq.changePct ?? 0) >= 0,
+          value: `${sign}${eq.changePct.toFixed(2)}%`,
+          up: eq.changePct >= 0,
+          spark: eq.spark,
         });
       } else {
         next.push({ id: "eq", label: t("equities"), value: "—" });
       }
 
-      // 2) FX sample
       const fx = markets?.fx?.[0];
       next.push({
         id: "fx",
@@ -72,26 +66,41 @@ export function DimensionPulseStrip({
             : "—",
       });
 
-      // 3) Quakes count
-      const qCount = live?.quakes?.features?.length ?? 0;
-      next.push({
-        id: "quakes",
-        label: t("quakes"),
-        value: String(qCount),
-      });
-
-      // 4) ISS lat
-      if (live?.iss) {
+      const fg = live?.sentiment?.fearGreed;
+      if (fg) {
         next.push({
-          id: "iss",
-          label: t("iss"),
-          value: `${live.iss.lat.toFixed(1)}°`,
+          id: "fg",
+          label: "Fear & Greed",
+          value: `${fg.value} · ${fg.classification}`,
+          up: fg.value >= 55 ? true : fg.value <= 30 ? false : undefined,
         });
-      } else {
-        next.push({ id: "iss", label: t("iss"), value: "—" });
       }
 
-      setChips(next.slice(0, 4));
+      const topPoly = poly?.items?.[0];
+      if (topPoly) {
+        const shortQ =
+          topPoly.title.length > 22
+            ? `${topPoly.title.slice(0, 20)}…`
+            : topPoly.title;
+        next.push({
+          id: "poly",
+          label: t("macroOdds"),
+          value: `${shortQ} ${topPoly.probabilityPct.toFixed(0)}%`,
+          up: topPoly.probabilityPct >= 50,
+        });
+      }
+
+      const kp = live?.spaceWeather?.kp;
+      if (kp != null) {
+        next.push({
+          id: "kp",
+          label: "Kp",
+          value: `Kp ${kp.toFixed(1)}`,
+          up: kp < 4,
+        });
+      }
+
+      setChips(next.slice(0, 5));
     } catch {
       /* keep prior chips */
     }
@@ -109,28 +118,28 @@ export function DimensionPulseStrip({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-[3.25rem] z-40 flex justify-center px-3 sm:bottom-[5.75rem]",
+        "pointer-events-none absolute inset-x-0 bottom-10 z-30 flex justify-center px-3 sm:bottom-11",
         className,
       )}
       role="status"
       aria-label={t("aria")}
     >
-      <div className="glass-panel-subtle dimension-pulse-strip pointer-events-auto flex max-w-full items-stretch gap-0 overflow-x-auto shadow-lg shadow-black/25">
+      <div className="glass-panel-subtle dimension-pulse-strip pointer-events-auto flex max-w-[calc(100vw-46rem)] min-w-0 items-stretch overflow-x-auto shadow-lg shadow-black/25 max-xl:hidden">
         {chips.map((c, i) => (
           <div
             key={c.id}
             className={cn(
-              "flex min-w-[5.5rem] flex-col justify-center px-2.5 py-1.5",
+              "flex shrink-0 flex-col justify-center px-2.5 py-1.5",
               i > 0 && "border-l border-white/8",
             )}
           >
-            <span className="text-[9px] font-semibold uppercase tracking-wide text-zinc-500">
+            <span className="text-[9px] font-semibold uppercase tracking-wide text-zinc-400">
               {c.label}
             </span>
             <div className="mt-0.5 flex items-center gap-1.5">
               <span
                 className={cn(
-                  "font-mono text-[11px] tabular-nums text-zinc-100",
+                  "font-mono text-[11px] tabular-nums text-zinc-100 whitespace-nowrap",
                   c.up === true && "text-emerald-300/90",
                   c.up === false && "text-rose-300/90",
                 )}
@@ -143,9 +152,6 @@ export function DimensionPulseStrip({
             </div>
           </div>
         ))}
-        <p className="hidden items-center border-l border-white/8 px-2 text-[8px] leading-tight text-zinc-600 sm:flex">
-          {t("honesty")}
-        </p>
       </div>
     </div>
   );

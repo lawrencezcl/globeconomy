@@ -52,7 +52,7 @@ export async function fetchComtradeAnnualImports(
 
   try {
     const res = await fetchWithTimeout(url, {
-      timeoutMs: 15_000,
+      timeoutMs: 4_500,
       headers: { Accept: "application/json" },
     });
     if (!res.ok) return null;

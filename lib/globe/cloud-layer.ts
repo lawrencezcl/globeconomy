@@ -1,8 +1,3 @@
-/**
- * Path C: rotating cloud mesh on the react-globe.gl scene.
- * @see docs/research/THREEJS_WEBGL_INTEGRATION.md
- */
-
 import * as THREE from "three";
 import type { GlobeMethods } from "react-globe.gl";
 import {
@@ -10,8 +5,8 @@ import {
   removeSceneObject,
 } from "@/lib/globe/three-bridge";
 
-const CLOUDS_ALT = 0.004;
-const CLOUDS_ROTATION_SPEED = 0.00035;
+const CLOUDS_ALT = 0.0045;
+const CLOUDS_ROTATION_SPEED = 0.00028;
 const TEXTURE_URL = "/globe/earth-clouds.png";
 
 export type CloudLayerHandle = {
@@ -31,11 +26,13 @@ export function mountCloudLayer(
   const geometry = new THREE.SphereGeometry(radius, 64, 32);
   const material = new THREE.MeshPhongMaterial({
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.2,
+    emissive: new THREE.Color(0x94a3b8),
+    emissiveIntensity: 0.16,
     depthWrite: false,
   });
 
-  const loader = new THREE.TextureLoader();
+  const loader = new TextureLoaderCompat();
   loader.load(
     TEXTURE_URL,
     (tex) => {
@@ -51,7 +48,6 @@ export function mountCloudLayer(
       mesh = new THREE.Mesh(geometry, material);
       mesh.name = "globeconomy-clouds";
       addSceneObject(globe, mesh);
-
       if (!reducedMotion) {
         const tick = () => {
           if (disposed || !mesh) return;
@@ -82,3 +78,5 @@ export function mountCloudLayer(
     },
   };
 }
+
+class TextureLoaderCompat extends THREE.TextureLoader {}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Radio, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import type {
 } from "@/lib/live-sources";
 import { cn } from "@/lib/utils";
 import { LiveSkeletonBlocks } from "@/components/live/LiveSkeletonBlocks";
+import type { EonetGlobePoint, MaritimeGlobePoint } from "@/lib/cinema/types";
 
 type LiveOpsPanelProps = {
   open: boolean;
@@ -73,6 +74,26 @@ export function LiveOpsPanelContent({
   const locale = useLocale();
   const t = useTranslations("liveOps");
   const { bundle, loading, error } = useLiveBundle();
+  const [eonet, setEonet] = useState<EonetGlobePoint[]>([]);
+  const [maritime, setMaritime] = useState<MaritimeGlobePoint[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/cinema/eonet", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ events?: EonetGlobePoint[] }>) : null))
+      .then((d) => {
+        if (!cancelled && d?.events) setEonet(d.events);
+      })
+      .catch(() => {});
+    fetch("/api/cinema/maritime", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ chokepoints?: MaritimeGlobePoint[] }>) : null))
+      .then((d) => {
+        if (!cancelled && d?.chokepoints) setMaritime(d.chokepoints);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const { connected, byChannel } = useLiveStream();
 
   const fx = useMemo(() => {
@@ -491,6 +512,59 @@ export function LiveOpsPanelContent({
             </ul>
           </section>
 
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-cyan-300/90">
+              {t("maritime")}
+            </h3>
+            <p className="mb-1.5 text-[10px] text-zinc-500">{t("maritimeNote")}</p>
+            <ul className="grid grid-cols-2 gap-1.5">
+              {maritime.map((m) => (
+                <li
+                  key={m.id}
+                  className="rounded border border-white/8 bg-black/35 px-2 py-1.5 text-[11px]"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="truncate font-medium text-zinc-100">
+                      {locale.startsWith("zh") ? m.nameZh : m.name}
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 text-[10px] font-medium",
+                        m.severity === "rough"
+                          ? "text-rose-400"
+                          : m.severity === "moderate"
+                            ? "text-amber-300"
+                            : "text-emerald-400",
+                      )}
+                    >
+                      {m.waveHeightM != null ? `${m.waveHeightM.toFixed(1)}m` : t("seaCalm")}
+                    </span>
+                  </div>
+                  <span className="block truncate text-[10px] text-zinc-500">
+                    {m.tradeShareLabel}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
+              {t("eonet")}
+            </h3>
+            <p className="mb-1.5 text-[10px] text-zinc-500">{t("eonetNote")}</p>
+            <ul className="space-y-1">
+              {eonet.slice(0, 6).map((ev) => (
+                <li key={ev.id} className="text-[11px] leading-snug text-zinc-300">
+                  <span className="font-medium text-sky-300">{ev.categoryLabel}</span>
+                  <span className="mx-1 text-zinc-600">·</span>
+                  <span>{ev.title}</span>
+                </li>
+              ))}
+              {!eonet.length ? (
+                <li className="text-[11px] text-zinc-500">{t("eonetEmpty")}</li>
+              ) : null}
+            </ul>
+          </section>
           <section>
             <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300/90">
               {t("news")} {news?.source ? `· ${news.source}` : ""}

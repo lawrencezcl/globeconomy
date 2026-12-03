@@ -31,7 +31,7 @@ async function fetchOneRate(
       structure?: {
         dimensions?: {
           observation?:
-            | { values?: { id?: string }[] }
+            | { id?: string; values?: { id?: string }[] }
             | { id?: string; values?: { id?: string }[] }[];
         };
       };

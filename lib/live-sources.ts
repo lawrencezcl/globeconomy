@@ -452,7 +452,7 @@ export async function fetchQuakes(): Promise<QuakesSnapshot | null> {
       return { features: [], feed: "significant_week.geojson", stale: true };
     }
     try {
-      const body = await res.json();
+      const body = (await res.json()) as Parameters<typeof mapQuakes>[0];
       const features = mapQuakes(body, { limit: 12 });
       return {
         features,
@@ -472,7 +472,7 @@ export async function fetchQuakesDay(): Promise<QuakesSnapshot | null> {
       return { features: [], feed: "all_day.geojson", stale: true };
     }
     try {
-      const body = await res.json();
+      const body = (await res.json()) as Parameters<typeof mapQuakes>[0];
       const features = mapQuakes(body, { limit: 8, sortByMag: true });
       return {
         features,

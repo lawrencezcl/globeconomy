@@ -45,11 +45,29 @@
     "releaseShort": "发布",
     "insightShort": "洞察",
     "reconnecting": "正在重连…",
-    "layersTitle": "实时地球图层",
+    "layersTitle": "地球图层",
     "layer_quakes": "地震",
     "layer_weather": "天气",
     "layer_iss": "空间站",
-    "layer_cinema": "影院"
+    "layer_cinema": "影院",
+    "layersButton": "图层",
+    "layerGroupGeo": "地学与轨道",
+    "layerGroupMacro": "IMF 与空气",
+    "layerGroupTrade": "贸易与行情",
+    "layerGroupVisual": "视觉渲染",
+    "layer_commodities": "商品",
+    "layer_feargreed": "恐贪指数",
+    "layer_capitals": "首都",
+    "layer_tradearcs": "贸易弧",
+    "layer_imfgrowth": "IMF 增速",
+    "layer_imfca": "IMF 经常账户",
+    "layer_imfcpi": "IMF 通胀",
+    "layer_air": "空气 PM2.5",
+    "layer_eonet": "NASA 灾害",
+    "layer_maritime": "航运咽喉",
+    "layer_aurora": "极光 Kp",
+    "layer_daynight": "日照",
+    "layer_bloom": "辉光"
   },
   "cinema": {
     "earthCameraTitle": "地球镜头",
@@ -119,7 +137,8 @@
     "fx": "外汇",
     "quakes": "地震",
     "iss": "空间站纬度",
-    "honesty": "开放参考 · 延迟 · 非投资建议"
+    "honesty": "开放参考 · 延迟 · 非投资建议",
+    "macroOdds": "宏观预测"
   },
   "markets": {
     "honesty": "开放参考源：股指/美债收益率来自 Yahoo 图表元数据，汇市来自 Frankfurter，新闻来自公开 RSS。非持牌终端行情。",
@@ -152,7 +171,10 @@
     "close": "关闭行情",
     "loading": "正在加载非官方行情快照…",
     "disclaimer": "延迟/非官方公开报价，非投资建议。",
-    "sessionNote": "更新时间为 Yahoo 最近一次交易时段打印（周末/假日会停在前一收盘）。"
+    "sessionNote": "更新时间为 Yahoo 最近一次交易时段打印（周末/假日会停在前一收盘）。",
+    "polymarketTitle": "实时宏观预测概率（Polymarket）",
+    "polymarketNote": "来自 Polymarket Gamma API 的实时资金概率与 24h 成交量。",
+    "polymarketEmpty": "预测市场暂不可用。"
   },
   "nav": {
     "searchPlaceholder": "搜索国家…",
@@ -264,7 +286,14 @@
     "addCompare": "加入对比",
     "removeCompare": "移出对比",
     "inCompare": "已在对比中",
-    "compareFull": "对比已满（Free：{limit} 国）"
+    "compareFull": "对比已满（Free：{limit} 国）",
+    "wikiTitle": "国家情报概览",
+    "wikiReadMore": "维基百科",
+    "fxCalcTitle": "实时汇率与购买力计算器",
+    "fxCalcUsd": "美元金额",
+    "fxCalcLocal": "名义本币",
+    "fxCalcPpp": "PPP 实际购买力",
+    "fxCalcNote": "实时汇率（Frankfurter/ECB）× 派生价格水平指数（美国 = 100）。"
   },
   "compare": {
     "title": "对比",
@@ -405,6 +434,14 @@
     "news": "国际头条",
     "empty": "馈送暂不可用，将自动重试。",
     "stale": "缓存/回退",
-    "reconnecting": "实况流重连中…"
+    "reconnecting": "实况流重连中…",
+    "eonet": "NASA 全球灾害追踪 (EONET)",
+    "eonetNote": "NASA EONET v3 实时追踪活跃风暴、野火、火山与洪水。",
+    "eonetEmpty": "当前无活跃 EONET 事件。",
+    "maritime": "全球航运咽喉海况",
+    "maritimeNote": "基于 Open-Meteo Marine 监测关键海峡实时浪高与航运条件。",
+    "seaCalm": "平稳",
+    "seaModerate": "中等",
+    "seaRough": "风浪大"
   }
 }

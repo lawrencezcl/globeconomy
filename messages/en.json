@@ -45,11 +45,29 @@
     "releaseShort": "Release",
     "insightShort": "Insight",
     "reconnecting": "Reconnecting…",
-    "layersTitle": "Live globe layers",
+    "layersTitle": "Globe layers",
     "layer_quakes": "Quakes",
     "layer_weather": "Weather",
     "layer_iss": "ISS",
-    "layer_cinema": "Cinema"
+    "layer_cinema": "Cinema",
+    "layersButton": "Layers",
+    "layerGroupGeo": "Earth & Orbit",
+    "layerGroupMacro": "IMF & Air",
+    "layerGroupTrade": "Trade & Markets",
+    "layerGroupVisual": "Shaders",
+    "layer_commodities": "Commodities",
+    "layer_feargreed": "Fear & Greed",
+    "layer_capitals": "Capitals",
+    "layer_tradearcs": "Trade arcs",
+    "layer_imfgrowth": "IMF growth",
+    "layer_imfca": "IMF CA/GDP",
+    "layer_imfcpi": "IMF CPI",
+    "layer_air": "Air PM2.5",
+    "layer_eonet": "NASA Hazards",
+    "layer_maritime": "Shipping",
+    "layer_aurora": "Aurora Kp",
+    "layer_daynight": "Day/Night",
+    "layer_bloom": "Glow"
   },
   "cinema": {
     "earthCameraTitle": "Earth camera",
@@ -119,7 +137,8 @@
     "fx": "FX",
     "quakes": "Quakes",
     "iss": "ISS lat",
-    "honesty": "Open refs · delayed · not advice"
+    "honesty": "Open refs · delayed · not advice",
+    "macroOdds": "Macro odds"
   },
   "markets": {
     "honesty": "Open reference feeds: Yahoo chart meta for indices/yields, Frankfurter for FX, public RSS for headlines. Not a licensed terminal.",
@@ -152,7 +171,10 @@
     "close": "Close markets",
     "loading": "Loading unofficial market snapshots…",
     "disclaimer": "Delayed/unofficial public quotes—not investment advice.",
-    "sessionNote": "As-of is the last Yahoo session print (weekends/holidays stay on the prior close)."
+    "sessionNote": "As-of is the last Yahoo session print (weekends/holidays stay on the prior close).",
+    "polymarketTitle": "Macro prediction odds (Polymarket)",
+    "polymarketNote": "Live crowd probabilities from Polymarket Gamma API · 24h volume.",
+    "polymarketEmpty": "Prediction feed unavailable."
   },
   "nav": {
     "searchPlaceholder": "Search countries…",
@@ -264,7 +286,14 @@
     "addCompare": "Add to compare",
     "removeCompare": "Remove from compare",
     "inCompare": "In compare set",
-    "compareFull": "Compare limit reached (Free: {limit})"
+    "compareFull": "Compare limit reached (Free: {limit})",
+    "wikiTitle": "Country intelligence",
+    "wikiReadMore": "Wikipedia",
+    "fxCalcTitle": "FX & purchasing power calculator",
+    "fxCalcUsd": "USD amount",
+    "fxCalcLocal": "Nominal local",
+    "fxCalcPpp": "PPP real value",
+    "fxCalcNote": "Live FX via Frankfurter/ECB × derived price level (USA = 100)."
   },
   "compare": {
     "title": "Compare",
@@ -405,6 +434,14 @@
     "news": "World headlines",
     "empty": "Feed unavailable—will retry.",
     "stale": "cached / fallback",
-    "reconnecting": "Live stream reconnecting…"
+    "reconnecting": "Live stream reconnecting…",
+    "eonet": "NASA Earth hazards (EONET)",
+    "eonetNote": "Active severe storms, wildfires, and volcanoes tracked by NASA EONET v3.",
+    "eonetEmpty": "No active EONET hazards.",
+    "maritime": "Shipping chokepoints",
+    "maritimeNote": "Live swell & wave height via Open-Meteo Marine at key global corridors.",
+    "seaCalm": "Calm",
+    "seaModerate": "Moderate",
+    "seaRough": "Rough"
   }
 }

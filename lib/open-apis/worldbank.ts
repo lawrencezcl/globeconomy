@@ -28,7 +28,7 @@ async function fetchOneIndicator(
     `https://api.worldbank.org/v2/country/${encodeURIComponent(iso3)}` +
     `/indicator/${encodeURIComponent(indicatorId)}?format=json&mrnev=1&per_page=1`;
   try {
-    const res = await fetchWithTimeout(url, { timeoutMs: 15_000 });
+    const res = await fetchWithTimeout(url, { timeoutMs: 4_500 });
     if (!res.ok) return null;
     const body = (await res.json()) as unknown;
     const rows = Array.isArray(body) && Array.isArray(body[1]) ? body[1] : [];

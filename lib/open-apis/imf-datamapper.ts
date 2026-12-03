@@ -66,7 +66,7 @@ async function loadIndicator(
   const url = `https://www.imf.org/external/datamapper/api/v1/${id}`;
   // IMF edge returns 403 to default undici User-Agent; send an identifying UA.
   const res = await fetchWithTimeout(url, {
-    timeoutMs: 20_000,
+    timeoutMs: 6_500,
     headers: {
       Accept: "application/json",
       "User-Agent":
@@ -147,4 +147,41 @@ export async function fetchImfWeoForIso3(
     source: "IMF DataMapper · World Economic Outlook",
     stale: points.length === 0,
   };
+}
+
+export type ImfCapitalPoint = {
+  iso3: string;
+  capital: string;
+  lat: number;
+  lng: number;
+  year: number;
+  value: number;
+  isForecast: boolean;
+};
+
+export async function fetchImfCapitalPoints(
+  indicatorId: ImfIndicatorId,
+  capitals: { iso3: string; capital: string; lat: number; lon: number }[],
+): Promise<ImfCapitalPoint[]> {
+  try {
+    const map = await loadIndicator(indicatorId);
+    const out: ImfCapitalPoint[] = [];
+    for (const c of capitals) {
+      const series = pickRecentYears(map.get(c.iso3.toUpperCase()), 1);
+      const pt = series[series.length - 1];
+      if (!pt || !Number.isFinite(pt.value)) continue;
+      out.push({
+        iso3: c.iso3,
+        capital: c.capital,
+        lat: c.lat,
+        lng: c.lon,
+        year: pt.year,
+        value: Math.round(pt.value * 100) / 100,
+        isForecast: pt.year >= CURRENT_YEAR,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
