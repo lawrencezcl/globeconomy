@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Hexagon, Table2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,10 +24,19 @@ type MetricSwitcherProps = {
   metric: ChoroplethMetric;
   year?: number;
   onChange: (metric: ChoroplethMetric) => void;
+  onEnableHex?: () => void;
+  onOpenExplorer?: () => void;
 };
 
-export function MetricSwitcher({ metric, year, onChange }: MetricSwitcherProps) {
+export function MetricSwitcher({
+  metric,
+  year,
+  onChange,
+  onEnableHex,
+  onOpenExplorer,
+}: MetricSwitcherProps) {
   const t = useTranslations("metrics");
+  const tCiv = useTranslations("civ");
   const [showAll, setShowAll] = useState(false);
   const legend = legendStops(metric, year);
 
@@ -43,19 +52,41 @@ export function MetricSwitcher({ metric, year, onChange }: MetricSwitcherProps) 
         <p className="text-[11px] font-semibold tracking-wide text-zinc-300">
           {t("label")}
         </p>
-        <button
-          type="button"
-          onClick={() => setShowAll((v) => !v)}
-          className="inline-flex items-center gap-0.5 text-[11px] text-sky-300 hover:text-sky-200"
-          aria-expanded={showAll}
-        >
-          <span>{showAll ? "6" : `${CHOROPLETH_METRICS.length}`}</span>
-          {showAll ? (
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-          ) : (
-            <ChevronUp className="h-3.5 w-3.5" aria-hidden />
+        <div className="flex items-center gap-1.5">
+          {onEnableHex && (
+            <button
+              type="button"
+              onClick={onEnableHex}
+              className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-200 hover:bg-amber-500/30"
+            >
+              <Hexagon className="h-3 w-3" aria-hidden />
+              <span>{tCiv("toggleHexGrid")}</span>
+            </button>
           )}
-        </button>
+          {onOpenExplorer && (
+            <button
+              type="button"
+              onClick={onOpenExplorer}
+              className="inline-flex items-center gap-1 rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-medium text-sky-200 hover:bg-sky-500/30"
+            >
+              <Table2 className="h-3 w-3" aria-hidden />
+              <span>{tCiv("explorerBtn")}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="inline-flex items-center gap-0.5 text-[11px] text-sky-300 hover:text-sky-200"
+            aria-expanded={showAll}
+          >
+            <span>{showAll ? "6" : `${CHOROPLETH_METRICS.length}`}</span>
+            {showAll ? (
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden />
+            )}
+          </button>
+        </div>
       </div>
       <div className="grid grid-cols-3 gap-1">
         {visibleMetrics.map((m) => (

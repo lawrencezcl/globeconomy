@@ -4,6 +4,7 @@ import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { DM_Sans, JetBrains_Mono } from "next/font/google";
 import { routing } from "@/i18n/routing";
+import { isRtlLocale } from "@/lib/civ/localization";
 import "../globals.css";
 
 const dmSans = DM_Sans({
@@ -43,13 +44,14 @@ export default async function LocaleLayout({ children, params }: Props) {
   if (!hasLocale(routing.locales, locale)) {
     notFound();
   }
-
   setRequestLocale(locale);
   const messages = await getMessages();
+  const rtl = isRtlLocale(locale);
 
   return (
     <html
       lang={locale}
+      dir={rtl ? "rtl" : "ltr"}
       className={`${dmSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#030712] text-zinc-100">

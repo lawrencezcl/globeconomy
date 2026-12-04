@@ -9,7 +9,8 @@ import {
 } from "react";
 import Globe, { type GlobeMethods } from "react-globe.gl";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import { Vector3, type ShaderMaterial } from "three";
+import { Raycaster, Vector2, Vector3, type ShaderMaterial } from "three";
+import { useTranslations } from "next-intl";
 import {
   featureToSummary,
   getLocalizedCountryName,
@@ -47,12 +48,21 @@ import {
   type CustomGlobeObjectData,
 } from "@/lib/globe/three-objects";
 import { clampGlobePixelRatio } from "@/lib/globe/three-bridge";
+import { mountCivHexLayer, type HexLayerHandle } from "@/lib/globe/hex-layer";
+import {
+  CIV_LENS_MAP,
+  formatLensValue,
+  getHexLensRawValue,
+  type ContinuousScaleStats,
+} from "@/lib/civ/lenses";
+import { getLocalizedCityName } from "@/lib/civ/localization";
+import type { CivCity, CivHexTile, CivLensId } from "@/lib/civ/types";
 
 type CountryFeature = Feature<Geometry, CountryFeatureProperties>;
 
-type HoveredCountry = {
-  isoA3: string;
-  name: string;
+type HoverBadge = {
+  title: string;
+  subtitle: string;
   valueLabel: string | null;
 };
 
@@ -75,6 +85,16 @@ type GlobeViewProps = {
   bloomEnabled?: boolean;
   cinemaGlow?: boolean;
   ringFlashAt?: number;
+  isSoftwareGl?: boolean;
+  // Civ hex & city precision props
+  civHexes?: CivHexTile[];
+  civCities?: CivCity[];
+  activeLens?: CivLensId;
+  hexVisible?: boolean;
+  citiesVisible?: boolean;
+  selectedCity?: CivCity | null;
+  onLensStats?: (stats: ContinuousScaleStats) => void;
+  onSelectCity?: (city: CivCity) => void;
   onCountriesLoaded: (countries: CountrySummary[]) => void;
   onSelectCountry: (payload: {
     isoA3: string;
@@ -103,14 +123,44 @@ export function GlobeView({
   bloomEnabled = true,
   cinemaGlow = false,
   ringFlashAt = 0,
+  isSoftwareGl = false,
+  civHexes = [],
+  civCities = [],
+  activeLens = "gdpBn",
+  hexVisible = true,
+  citiesVisible = true,
+  selectedCity = null,
+  onLensStats,
+  onSelectCity,
   onCountriesLoaded,
   onSelectCountry,
 }: GlobeViewProps) {
+  const tCiv = useTranslations("civ");
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   const featuresRef = useRef<CountryFeature[]>([]);
   const cloudsRef = useRef<CloudLayerHandle | null>(null);
   const dayNightRef = useRef<DayNightController | null>(null);
+  const hexLayerRef = useRef<HexLayerHandle | null>(null);
+  const civHexesRef = useRef<CivHexTile[]>(civHexes);
+  const civCitiesRef = useRef<CivCity[]>(civCities);
+  const activeLensRef = useRef<CivLensId>(activeLens);
+  const onSelectCityRef = useRef(onSelectCity);
+  const onSelectCountryRef = useRef(onSelectCountry);
+  const onLensStatsRef = useRef(onLensStats);
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
+  const lastHoverRaycastRef = useRef(0);
+  const raycasterRef = useRef(new Raycaster());
+  const mouseNdcRef = useRef(new Vector2());
+
+  useEffect(() => {
+    civHexesRef.current = civHexes;
+    civCitiesRef.current = civCities;
+    activeLensRef.current = activeLens;
+    onSelectCityRef.current = onSelectCity;
+    onSelectCountryRef.current = onSelectCountry;
+    onLensStatsRef.current = onLensStats;
+  }, [civHexes, civCities, activeLens, onSelectCity, onSelectCountry, onLensStats]);
 
   const size = useElementSize(containerRef);
   const features = useCountryFeatures(onCountriesLoaded);
@@ -119,11 +169,26 @@ export function GlobeView({
   const [ringFlashBoost, setRingFlashBoost] = useState(false);
   const [globeReady, setGlobeReady] = useState(false);
   const [dayNightMat, setDayNightMat] = useState<ShaderMaterial | null>(null);
-  const [hovered, setHovered] = useState<HoveredCountry | null>(null);
+  const [hovered, setHovered] = useState<HoverBadge | null>(null);
+  const [hoveredPolygonIso, setHoveredPolygonIso] = useState<string | null>(null);
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [contextLost, setContextLost] = useState(false);
   const flyTokenRef = useRef(0);
-  featuresRef.current = features;
+  useEffect(() => {
+    featuresRef.current = features;
+  }, [features]);
+
+  const cityById = useMemo(() => {
+    const m = new Map<string, CivCity>();
+    for (const c of civCities) m.set(c.id, c);
+    return m;
+  }, [civCities]);
+
+  const hexById = useMemo(() => {
+    const m = new Map<number, CivHexTile>();
+    for (const h of civHexes) m.set(h.id, h);
+    return m;
+  }, [civHexes]);
 
   const centroidByIso = useMemo(() => {
     const map: Record<string, { lat: number; lng: number }> = {};
@@ -144,12 +209,10 @@ export function GlobeView({
       endLng: number;
       color: [string, string];
     }[] = [];
-
     if (constellationEnabled || tradeArcsEnabled) {
       const trade = buildConstellationArcs(centroidByIso, year, 24, 8);
       for (const a of trade) out.push(a);
     }
-
     if (maritimeArcsEnabled && maritimePoints.length > 0) {
       for (const m of maritimePoints) {
         const [fromIso, toIso] = m.corridorHubIso;
@@ -177,7 +240,6 @@ export function GlobeView({
         });
       }
     }
-
     return out;
   }, [constellationEnabled, tradeArcsEnabled, maritimeArcsEnabled, maritimePoints, centroidByIso, year]);
 
@@ -188,7 +250,7 @@ export function GlobeView({
 
   const customObjects = useMemo(() => {
     const capital =
-      selectedIsoA3 == null
+      selectedIsoA3 == null || selectedCity != null
         ? null
         : (() => {
             const cap = getCapitalCoords(selectedIsoA3);
@@ -202,7 +264,7 @@ export function GlobeView({
       capital,
       showIss: showIssMesh && !reducedMotion,
     });
-  }, [issLive, selectedIsoA3, showIssMesh, reducedMotion, centroidByIso]);
+  }, [issLive, selectedIsoA3, selectedCity, showIssMesh, reducedMotion, centroidByIso]);
 
   const filteredPoints = useMemo(() => {
     if (!showIssMesh || reducedMotion) return livePoints;
@@ -225,7 +287,7 @@ export function GlobeView({
   }, []);
 
   useEffect(() => {
-    if (!heartbeatEnabled || reducedMotion) return;
+    if (!heartbeatEnabled || reducedMotion || isSoftwareGl) return;
     const periodMs = (60_000 / heartbeatBpm(year)) * 2;
     const t0 = performance.now();
     let raf = 0;
@@ -235,31 +297,83 @@ export function GlobeView({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [heartbeatEnabled, reducedMotion, year]);
+  }, [heartbeatEnabled, reducedMotion, isSoftwareGl, year]);
 
   useEffect(() => {
     const globe = globeRef.current;
     if (!globe || features.length === 0) return;
-    globe.pointOfView({ lat: 20, lng: 105, altitude: 2.15 }, 0);
+    globe.pointOfView({ lat: 24, lng: 112, altitude: 2.05 }, 0);
   }, [features.length]);
 
   useEffect(() => {
     const globe = globeRef.current;
     if (!globe) return;
     const controls = globe.controls();
-    controls.autoRotate = !selectedIsoA3 && !constellationEnabled && !hovered;
-    controls.autoRotateSpeed = constellationEnabled ? 0.15 : 0.32;
-  }, [selectedIsoA3, constellationEnabled, globeReady, hovered]);
+    if (isSoftwareGl) {
+      controls.enableDamping = false;
+      controls.autoRotate = false;
+      return;
+    }
+    controls.autoRotate =
+      !selectedIsoA3 && !selectedCity && !constellationEnabled && !hovered;
+    controls.autoRotateSpeed = constellationEnabled ? 0.15 : 0.3;
+  }, [selectedIsoA3, selectedCity, constellationEnabled, globeReady, hovered, isSoftwareGl]);
 
   useEffect(() => {
     if (!globeReady || !globeRef.current) return;
     cloudsRef.current?.dispose();
-    cloudsRef.current = mountCloudLayer(globeRef.current, { reducedMotion });
+    cloudsRef.current = mountCloudLayer(globeRef.current, {
+      reducedMotion,
+      softwareGl: isSoftwareGl,
+    });
     return () => {
       cloudsRef.current?.dispose();
       cloudsRef.current = null;
     };
-  }, [globeReady, reducedMotion]);
+  }, [globeReady, reducedMotion, isSoftwareGl]);
+
+  // Mount Geodesic Hex Grid & 3,113 City Spires InstancedMeshes once loaded
+  useEffect(() => {
+    if (!globeReady || !globeRef.current || civHexes.length === 0) return;
+    hexLayerRef.current?.dispose();
+    const handle = mountCivHexLayer(
+      globeRef.current,
+      civHexes,
+      civCities,
+      activeLensRef.current,
+    );
+    hexLayerRef.current = handle;
+    handle.setVisible(hexVisible, citiesVisible);
+    const stats = handle.updateLens(activeLensRef.current, civHexes);
+    onLensStatsRef.current?.(stats);
+    return () => {
+      handle.dispose();
+      hexLayerRef.current = null;
+    };
+    // Mount only when globeReady or dataset sizes initialize
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [globeReady, civHexes.length, civCities.length]);
+
+  // Update Hex colors & extrusion heights on Lens change or live Hazards update
+  useEffect(() => {
+    const handle = hexLayerRef.current;
+    if (!handle || civHexes.length === 0) return;
+    const stats = handle.updateLens(activeLens, civHexes);
+    onLensStatsRef.current?.(stats);
+  }, [activeLens, civHexes]);
+
+  useEffect(() => {
+    hexLayerRef.current?.setVisible(hexVisible, citiesVisible);
+  }, [hexVisible, citiesVisible]);
+
+  useEffect(() => {
+    if (!hexLayerRef.current) return;
+    if (selectedCity?.hexId != null) {
+      hexLayerRef.current.setSelectedHex(hexById.get(selectedCity.hexId) ?? null);
+    } else {
+      hexLayerRef.current.setSelectedHex(null);
+    }
+  }, [selectedCity, hexById]);
 
   useEffect(() => {
     const ctrl = createDayNightMaterial();
@@ -270,7 +384,7 @@ export function GlobeView({
       if (cancelled || !ok) return;
       setDayNightMat(ctrl.material);
       ctrl.tickSun();
-      if (!reducedMotion) {
+      if (!reducedMotion && !isSoftwareGl) {
         timer = window.setInterval(() => ctrl.tickSun(), 15_000);
       }
     });
@@ -281,7 +395,7 @@ export function GlobeView({
       dayNightRef.current = null;
       ctrl.dispose();
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, isSoftwareGl]);
 
   useEffect(() => {
     setGlobeObjectsBloom(bloomEnabled && !reducedMotion);
@@ -306,8 +420,27 @@ export function GlobeView({
     };
   }, [globeReady]);
 
+  // Fly to selected city smoothly
   useEffect(() => {
-    if (!selectedIsoA3 || !globeRef.current) return;
+    if (!selectedCity || !globeRef.current) return;
+    const globe = globeRef.current;
+    const token = ++flyTokenRef.current;
+    if (!isSoftwareGl) globe.controls().autoRotate = false;
+    if (reducedMotion || isSoftwareGl) {
+      globe.pointOfView({ lat: selectedCity.lat, lng: selectedCity.lng, altitude: 1.05 }, 450);
+      return;
+    }
+    globe.pointOfView({ lat: selectedCity.lat, lng: selectedCity.lng, altitude: 1.7 }, 320);
+    const settle = window.setTimeout(() => {
+      if (flyTokenRef.current !== token) return;
+      globe.pointOfView({ lat: selectedCity.lat, lng: selectedCity.lng, altitude: 0.95 }, 850);
+    }, 340);
+    return () => window.clearTimeout(settle);
+  }, [selectedCity, reducedMotion, isSoftwareGl]);
+
+  // Fly to selected country when no city is selected
+  useEffect(() => {
+    if (!selectedIsoA3 || selectedCity || !globeRef.current) return;
     const match = featuresRef.current.find(
       (f) => resolveIsoA3(f.properties || {}) === selectedIsoA3,
     );
@@ -318,9 +451,9 @@ export function GlobeView({
     const lng = cap.match === "exact" ? cap.lon : centLng;
     const globe = globeRef.current;
     const token = ++flyTokenRef.current;
-    globe.controls().autoRotate = false;
-    if (reducedMotion) {
-      globe.pointOfView({ lat, lng, altitude: 1.55 }, 1000);
+    if (!isSoftwareGl) globe.controls().autoRotate = false;
+    if (reducedMotion || isSoftwareGl) {
+      globe.pointOfView({ lat, lng, altitude: 1.55 }, 500);
       return;
     }
     globe.pointOfView({ lat, lng, altitude: 2.15 }, 350);
@@ -329,7 +462,40 @@ export function GlobeView({
       globe.pointOfView({ lat, lng, altitude: 1.48 }, 900);
     }, 380);
     return () => window.clearTimeout(settle);
-  }, [selectedIsoA3, reducedMotion]);
+  }, [selectedIsoA3, selectedCity, reducedMotion, isSoftwareGl]);
+
+  function raycastCiv(clientX: number, clientY: number): { city: CivCity | null; hex: CivHexTile | null } {
+    const globe = globeRef.current;
+    const layer = hexLayerRef.current;
+    const el = containerRef.current;
+    if (!globe || !layer || !el) return { city: null, hex: null };
+    const rect = el.getBoundingClientRect();
+    mouseNdcRef.current.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    mouseNdcRef.current.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycasterRef.current.setFromCamera(mouseNdcRef.current, globe.camera());
+
+    if (citiesVisible && layer.cityMesh.visible) {
+      const cityHits = raycasterRef.current.intersectObject(layer.cityMesh, false);
+      if (cityHits.length > 0 && cityHits[0].instanceId != null) {
+        const city = civCitiesRef.current[cityHits[0].instanceId] ?? null;
+        if (city) {
+          const hex = city.hexId != null ? hexById.get(city.hexId) ?? null : null;
+          return { city, hex };
+        }
+      }
+    }
+    if (hexVisible && layer.hexMesh.visible) {
+      const hexHits = raycasterRef.current.intersectObject(layer.hexMesh, false);
+      if (hexHits.length > 0 && hexHits[0].instanceId != null) {
+        const hex = civHexesRef.current[hexHits[0].instanceId] ?? null;
+        if (hex) {
+          const city = hex.cityId ? cityById.get(hex.cityId) ?? null : null;
+          return { city, hex };
+        }
+      }
+    }
+    return { city: null, hex: null };
+  }
 
   const polygonsData = useMemo(() => features, [features]);
   const showDayNight = dayNightEnabled && dayNightMat != null;
@@ -339,9 +505,55 @@ export function GlobeView({
       ref={containerRef}
       data-testid="globe-canvas-shell"
       className="absolute inset-0 bg-[#030712]"
+      onPointerDown={(e) => {
+        pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+      }}
+      onPointerUp={(e) => {
+        const start = pointerDownPosRef.current;
+        pointerDownPosRef.current = null;
+        if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
+        const { city, hex } = raycastCiv(e.clientX, e.clientY);
+        if (city && onSelectCityRef.current) {
+          onSelectCityRef.current(city);
+        } else if (hex && hex.iso3 && hex.iso3 !== "UNK") {
+          onSelectCountryRef.current({
+            isoA3: hex.iso3,
+            name: hex.admin1 ? `${hex.admin1} (${hex.iso3})` : hex.iso3,
+            lat: hex.lat,
+            lng: hex.lng,
+          });
+        }
+      }}
       onMouseMove={(e) => {
-        if (hovered) {
-          setCursorPos({ x: e.clientX, y: e.clientY });
+        setCursorPos({ x: e.clientX, y: e.clientY });
+        if (!hexVisible && !citiesVisible) return;
+        const now = performance.now();
+        if (now - lastHoverRaycastRef.current < 55) return;
+        lastHoverRaycastRef.current = now;
+
+        const { city, hex } = raycastCiv(e.clientX, e.clientY);
+        if (city || hex) {
+          document.body.style.cursor = "pointer";
+          const lensDef = CIV_LENS_MAP[activeLensRef.current];
+          const rawVal = hex ? getHexLensRawValue(hex, lensDef.id) : null;
+          const formatted = hex
+            ? formatLensValue(rawVal, lensDef, tCiv("noDataLabel"))
+            : null;
+          if (city) {
+            setHovered({
+              title: getLocalizedCityName(city, locale),
+              subtitle: `${city.iso3}${city.admin1 ? ` · ${city.admin1}` : ""} · ${tCiv(`district_${city.primaryDistrict}`)}`,
+              valueLabel:
+                formatted ??
+                (city.gdpBn != null ? `$${city.gdpBn.toFixed(1)}B` : tCiv("noDataLabel")),
+            });
+          } else if (hex) {
+            setHovered({
+              title: hex.cityName || hex.admin1 || hex.iso3,
+              subtitle: `${hex.iso3} · ${tCiv(`terrain_${hex.terrain}`)} · ${hex.elevM}m`,
+              valueLabel: formatted,
+            });
+          }
         }
       }}
     >
@@ -386,19 +598,14 @@ export function GlobeView({
           pointLabel={(d: object) => {
             const pt = d as GlobeLivePoint;
             if (!pt.label) return "";
-            return `<div style="background:rgba(3,7,18,0.88);border:1px solid rgba(56,189,248,0.35);padding:4px 8px;border-radius:6px;font-size:11px;color:#f1f5f9;backdrop-filter:blur(8px);white-space:nowrap;">${pt.label}</div>`;
+            return `<div style="background:rgba(3,7,18,0.92);border:1px solid rgba(56,189,248,0.35);padding:4px 8px;border-radius:6px;font-size:11px;color:#f1f5f9;white-space:nowrap;">${pt.label}</div>`;
           }}
           pointAltitude={(d: object) => {
             const k = (d as GlobeLivePoint).kind;
-            if (k === "iss") return 0.028;
-            if (k === "eonet") return 0.026;
-            if (k === "maritime") return 0.024;
+            if (k === "iss") return 0.032;
+            if (k === "eonet") return 0.028;
+            if (k === "maritime") return 0.026;
             if (k === "feargreed") return 0.024;
-            if (k === "commodity") return 0.02;
-            if (k === "capital") return 0.016;
-            if (k === "imfgrowth" || k === "imfca" || k === "imfcpi") return 0.019;
-            if (k === "air") return 0.017;
-            if (k === "weather") return 0.018;
             return 0.022;
           }}
           pointRadius="radius"
@@ -417,13 +624,14 @@ export function GlobeView({
           }}
           polygonsData={polygonsData}
           polygonCapColor={(d) => {
-            const iso = resolveIsoA3(
-              (d as CountryFeature).properties || {},
-            );
-            if (constellationEnabled) {
-              return "rgba(8, 15, 32, 0.72)";
+            const iso = resolveIsoA3((d as CountryFeature).properties || {});
+            if (constellationEnabled) return "rgba(8, 15, 32, 0.72)";
+            if (hexVisible) {
+              return iso === selectedIsoA3
+                ? "rgba(56, 189, 248, 0.28)"
+                : "rgba(15, 23, 42, 0.22)";
             }
-            if (hovered && iso === hovered.isoA3 && iso !== selectedIsoA3) {
+            if (hoveredPolygonIso && iso === hoveredPolygonIso && iso !== selectedIsoA3) {
               return "rgba(56, 189, 248, 0.68)";
             }
             let base = colorForMetric(
@@ -442,29 +650,25 @@ export function GlobeView({
             return base;
           }}
           polygonSideColor={() =>
-            constellationEnabled
-              ? "rgba(30, 41, 59, 0.15)"
+            hexVisible || constellationEnabled
+              ? "rgba(30, 41, 59, 0.12)"
               : "rgba(15, 23, 42, 0.28)"
           }
           polygonStrokeColor={(d) => {
-            const iso = resolveIsoA3(
-              (d as CountryFeature).properties || {},
-            );
-            if (hovered && iso === hovered.isoA3) {
+            const iso = resolveIsoA3((d as CountryFeature).properties || {});
+            if (hoveredPolygonIso && iso === hoveredPolygonIso) {
               return "rgba(125, 211, 252, 0.9)";
             }
-            return constellationEnabled
-              ? "rgba(148, 163, 184, 0.2)"
+            return hexVisible
+              ? "rgba(148, 163, 184, 0.25)"
               : "rgba(226, 232, 240, 0.35)";
           }}
           polygonAltitude={(d) => {
-            const iso = resolveIsoA3(
-              (d as CountryFeature).properties || {},
-            );
-            if (constellationEnabled) return 0.002;
+            const iso = resolveIsoA3((d as CountryFeature).properties || {});
+            if (hexVisible || constellationEnabled) return 0.002;
             let alt = 0.004;
             if (iso === selectedIsoA3) alt = 0.015;
-            else if (hovered && iso === hovered.isoA3) alt = 0.011;
+            else if (hoveredPolygonIso && iso === hoveredPolygonIso) alt = 0.011;
             else if (pulseHighlightIso && iso === pulseHighlightIso) alt = 0.012;
             else if (compareIsos.includes(iso)) alt = 0.01;
             if (heartbeatEnabled) {
@@ -484,7 +688,7 @@ export function GlobeView({
           arcStroke={0.42}
           arcDashLength={0.48}
           arcDashGap={0.24}
-          arcDashAnimateTime={arcsData.length > 0 && !reducedMotion ? 2600 : 0}
+          arcDashAnimateTime={arcsData.length > 0 && !reducedMotion && !isSoftwareGl ? 2600 : 0}
           arcsTransitionDuration={500}
           customLayerData={customObjects}
           customLayerLabel={(d: object) => {
@@ -513,13 +717,14 @@ export function GlobeView({
             }
           }}
           onGlobeReady={() => {
-            clampGlobePixelRatio(globeRef.current, 1.5);
+            clampGlobePixelRatio(globeRef.current, isSoftwareGl ? 1.0 : 1.5);
             setGlobeReady(true);
           }}
           onZoom={(pov) => {
             dayNightRef.current?.setGlobeRotation(pov.lng, pov.lat);
           }}
           onPolygonClick={(polygon) => {
+            if (hexVisible) return;
             const feature = polygon as CountryFeature;
             const props = feature.properties || {};
             const isoA3 = resolveIsoA3(props);
@@ -528,15 +733,23 @@ export function GlobeView({
             onSelectCountry({ isoA3, name, lat, lng });
           }}
           onPolygonHover={(polygon) => {
+            if (hexVisible) {
+              setHoveredPolygonIso(
+                polygon ? resolveIsoA3((polygon as CountryFeature).properties || {}) : null,
+              );
+              return;
+            }
             if (typeof document !== "undefined") {
               document.body.style.cursor = polygon ? "pointer" : "default";
             }
             if (!polygon) {
+              setHoveredPolygonIso(null);
               setHovered(null);
               return;
             }
             const props = (polygon as CountryFeature).properties || {};
             const isoA3 = resolveIsoA3(props);
+            setHoveredPolygonIso(isoA3);
             const name = getLocalizedCountryName(props, locale);
             const rawVal = choroplethValueForMetric(isoA3, metric, year);
             const display =
@@ -547,24 +760,22 @@ export function GlobeView({
                   : rawVal;
             const valueLabel =
               display != null ? formatMetricValue(metric, display, locale) : null;
-            setHovered({ isoA3, name, valueLabel });
+            setHovered({ title: name, subtitle: isoA3, valueLabel });
           }}
         />
       )}
       {hovered && cursorPos.x > 0 && (
         <div
-          className="pointer-events-none fixed z-[75] rounded-lg border border-sky-400/30 bg-slate-950/90 px-3 py-2 text-xs shadow-xl backdrop-blur-md"
+          className="pointer-events-none fixed z-[75] rounded-lg border border-sky-400/30 bg-slate-950/92 px-3 py-2 text-xs shadow-xl"
           style={{
-            left: Math.min(cursorPos.x + 16, (typeof window !== "undefined" ? window.innerWidth : 1440) - 210),
+            left: Math.min(cursorPos.x + 16, (typeof window !== "undefined" ? window.innerWidth : 1440) - 240),
             top: Math.max(cursorPos.y - 18, 68),
           }}
         >
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-white">{hovered.name}</span>
-            <span className="font-mono text-[10px] text-sky-300/80">{hovered.isoA3}</span>
-          </div>
+          <div className="font-semibold text-white">{hovered.title}</div>
+          <div className="text-[11px] text-slate-400">{hovered.subtitle}</div>
           {hovered.valueLabel && (
-            <p className="mt-0.5 font-mono text-[11px] tabular-nums text-emerald-300">
+            <p className="mt-0.5 font-mono text-[11px] tabular-nums text-amber-300">
               {hovered.valueLabel}
             </p>
           )}
@@ -619,9 +830,7 @@ function useCountryFeatures(
         if (cancelled) return;
         const feats = (fc.features || []) as CountryFeature[];
         setFeatures(feats);
-        const summaries = feats.map((f) =>
-          featureToSummary(f.properties || {}),
-        );
+        const summaries = feats.map((f) => featureToSummary(f.properties || {}));
         const seen = new Set<string>();
         const unique = summaries.filter((s) => {
           if (seen.has(s.isoA3)) return false;

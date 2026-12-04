@@ -66,6 +66,11 @@ import {
 } from "@/lib/cinema/types";
 import { buildGlobeLiveLayers } from "@/lib/cinema/globe-points";
 import { useWebGlCapability } from "@/lib/globe/use-webgl-capability";
+import { CivLensLegendDock } from "@/components/civ/CivLensLegendDock";
+import { CityInspectorDrawer } from "@/components/civ/CityInspectorDrawer";
+import { CityExplorerModal } from "@/components/civ/CityExplorerModal";
+import type { ContinuousScaleStats } from "@/lib/civ/lenses";
+import type { CivCity, CivHexTile, CivLensId } from "@/lib/civ/types";
 
 const GlobeView = dynamic(
   () =>
@@ -106,7 +111,7 @@ function ExplorerView() {
   const tGlobe = useTranslations("globe");
   const tModes = useTranslations("modes");
   const tSurprise = useTranslations("surprise");
-  const { ready: webglReady, useGlobe } = useWebGlCapability();
+  const { ready: webglReady, useGlobe, isSoftwareGl } = useWebGlCapability();
 
   const [countries, setCountries] = useState<CountrySummary[]>([]);
   const [selectedIsoA3, setSelectedIsoA3] = useState<string | null>(null);
@@ -125,6 +130,14 @@ function ExplorerView() {
   const [commandCenterTab, setCommandCenterTab] =
     useState<CommandCenterTab>("ops");
   const [globeRingFlashAt, setGlobeRingFlashAt] = useState(0);
+  const [rawCivHexes, setRawCivHexes] = useState<CivHexTile[]>([]);
+  const [civCities, setCivCities] = useState<CivCity[]>([]);
+  const [activeLens, setActiveLens] = useState<CivLensId>("gdpBn");
+  const [hexVisible, setHexVisible] = useState(true);
+  const [citiesVisible, setCitiesVisible] = useState(true);
+  const [selectedCity, setSelectedCity] = useState<CivCity | null>(null);
+  const [explorerOpen, setExplorerOpen] = useState(false);
+  const [lensStats, setLensStats] = useState<ContinuousScaleStats | null>(null);
   // ImpactFlash still keys off "ops open" — mirror command center Ops tab
   const liveOpsOpen =
     commandCenterOpen && commandCenterTab === "ops";
@@ -203,6 +216,72 @@ function ExplorerView() {
     return newest.id;
   }, [quakes]);
 
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      fetch("/data/civ-hexes.json").then((r) =>
+        r.ok ? (r.json() as Promise<CivHexTile[]>) : [],
+      ),
+      fetch("/data/civ-cities.json").then((r) =>
+        r.ok ? (r.json() as Promise<CivCity[]>) : [],
+      ),
+    ])
+      .then(([hexes, cities]) => {
+        if (cancelled) return;
+        setRawCivHexes(hexes);
+        setCivCities(cities);
+      })
+      .catch((err) => {
+        console.error("Failed to load civ spatial datasets", err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const civHexes = useMemo(() => {
+    if (rawCivHexes.length === 0) return rawCivHexes;
+    if (activeLens !== "hazards") return rawCivHexes;
+    if (quakes.length === 0 && eonet.length === 0) return rawCivHexes;
+    const DEG2RAD = Math.PI / 180;
+    const hazardVecs: { x: number; y: number; z: number; weight: number }[] = [];
+    for (const q of quakes) {
+      const phi = (90 - q.lat) * DEG2RAD;
+      const theta = (90 - q.lng) * DEG2RAD;
+      hazardVecs.push({
+        x: Math.sin(phi) * Math.cos(theta),
+        y: Math.cos(phi),
+        z: Math.sin(phi) * Math.sin(theta),
+        weight: Math.min(100, Math.max(12, (q.magnitude - 3.5) * 24)),
+      });
+    }
+    for (const ev of eonet) {
+      const phi = (90 - ev.lat) * DEG2RAD;
+      const theta = (90 - ev.lng) * DEG2RAD;
+      hazardVecs.push({
+        x: Math.sin(phi) * Math.cos(theta),
+        y: Math.cos(phi),
+        z: Math.sin(phi) * Math.sin(theta),
+        weight: 45,
+      });
+    }
+    return rawCivHexes.map((hex) => {
+      let score = 0;
+      for (const hv of hazardVecs) {
+        const dot = Math.max(-1, Math.min(1, hex.nx * hv.x + hex.ny * hv.y + hex.nz * hv.z));
+        if (dot < 0.992) continue; // > ~720 km
+        const distKm = Math.acos(dot) * 6371;
+        if (distKm < 650) {
+          score += hv.weight * (1 - distKm / 650);
+        }
+      }
+      return {
+        ...hex,
+        hazards: Math.min(100, Math.round(score)),
+      };
+    });
+  }, [rawCivHexes, activeLens, quakes, eonet]);
+
   const toggleCommand = useCallback(
     () => setCommandOpen((v) => !v),
     [],
@@ -211,6 +290,7 @@ function ExplorerView() {
 
   const openCommandCenter = useCallback(
     (tab: CommandCenterTab = "ops") => {
+      setSelectedCity(null);
       setPanelOpen(false);
       setCommandCenterTab(tab);
       setCommandCenterOpen(true);
@@ -220,6 +300,7 @@ function ExplorerView() {
 
   const toggleCommandCenterTab = useCallback(
     (tab: CommandCenterTab) => {
+      setSelectedCity(null);
       setPanelOpen(false);
       if (commandCenterOpen && commandCenterTab === tab) {
         setCommandCenterOpen(false);
@@ -341,8 +422,18 @@ function ExplorerView() {
     setCountries(list);
   }, []);
 
+  const selectCity = useCallback((city: CivCity) => {
+    setSelectedCity(city);
+    setSelectedIsoA3(city.iso3);
+    setSelectedName(null);
+    setPanelOpen(false);
+    setCommandCenterOpen(false);
+    setExplorerOpen(false);
+  }, []);
+
   const selectByIso = useCallback(
     (isoA3: string, name?: string) => {
+      setSelectedCity(null);
       setSelectedIsoA3(isoA3);
       if (name) {
         setSelectedName(name);
@@ -444,6 +535,15 @@ function ExplorerView() {
           bloomEnabled={liveLayers.bloom}
           cinemaGlow={liveLayers.cinema}
           ringFlashAt={globeRingFlashAt}
+          isSoftwareGl={isSoftwareGl}
+          civHexes={civHexes}
+          civCities={civCities}
+          activeLens={activeLens}
+          hexVisible={hexVisible}
+          citiesVisible={citiesVisible}
+          selectedCity={selectedCity}
+          onLensStats={setLensStats}
+          onSelectCity={selectCity}
           onCountriesLoaded={onCountriesLoaded}
           onSelectCountry={({ isoA3, name }) => selectByIso(isoA3, name)}
         />
@@ -464,7 +564,9 @@ function ExplorerView() {
 
       <TopBar
         countries={countries}
+        cities={civCities}
         onSelectCountry={(iso) => selectByIso(iso)}
+        onSelectCity={selectCity}
         onConstellationUnlock={unlockConstellation}
       />
 
@@ -491,7 +593,7 @@ function ExplorerView() {
         </div>
       )}
 
-      {selectedIsoA3 && selectedName && (
+      {selectedIsoA3 && selectedName && !selectedCity && (
         <HudStatStrip
           isoA3={selectedIsoA3}
           countryName={selectedName}
@@ -601,7 +703,7 @@ function ExplorerView() {
         marketsRegion={marketRegionForIso(selectedIsoA3)}
       />
 
-      <DimensionPulseStrip enabled={!commandCenterOpen && !panelOpen} />
+      <DimensionPulseStrip enabled={!commandCenterOpen && !panelOpen && !selectedCity} />
 
       {mode === "analyze" && !selectedIsoA3 && (
         <p className="pointer-events-none absolute left-1/2 top-24 z-20 -translate-x-1/2 rounded-md border border-amber-500/30 bg-amber-950/60 px-3 py-2 text-xs text-amber-100">
@@ -609,14 +711,31 @@ function ExplorerView() {
         </p>
       )}
 
-      <MetricSwitcher
-        metric={metric}
-        year={year}
-        onChange={(m) => syncUrl({ metric: m, year: defaultMapYear(m) })}
-      />
+      {hexVisible ? (
+        <CivLensLegendDock
+          activeLens={activeLens}
+          onSelectLens={setActiveLens}
+          stats={lensStats}
+          hexVisible={hexVisible}
+          onToggleHex={() => setHexVisible((v) => !v)}
+          citiesVisible={citiesVisible}
+          onToggleCities={() => setCitiesVisible((v) => !v)}
+          cityCount={civCities.length}
+          hexCount={civHexes.length}
+          onOpenExplorer={() => setExplorerOpen(true)}
+        />
+      ) : (
+        <MetricSwitcher
+          metric={metric}
+          year={year}
+          onChange={(m) => syncUrl({ metric: m, year: defaultMapYear(m) })}
+          onEnableHex={() => setHexVisible(true)}
+          onOpenExplorer={() => setExplorerOpen(true)}
+        />
+      )}
 
-      {!commandCenterOpen && !panelOpen && compareIsos.length === 0 && (
-        <div className="pointer-events-auto absolute bottom-[11.25rem] right-3 z-[55] sm:right-4 sm:bottom-11">
+      {!commandCenterOpen && !panelOpen && !selectedCity && compareIsos.length === 0 && (
+        <div className="pointer-events-auto hidden sm:block sm:absolute sm:right-4 sm:bottom-11 z-[55]">
           <HeartbeatMode
             active={heartbeatEnabled}
             onToggle={() => setHeartbeatEnabled((v) => !v)}
@@ -677,6 +796,24 @@ function ExplorerView() {
           </div>
         </SheetContent>
       </Sheet>
+
+      <CityInspectorDrawer
+        city={selectedCity}
+        allCities={civCities}
+        onClose={() => {
+          setSelectedCity(null);
+          setSelectedIsoA3(null);
+        }}
+        onSelectCountry={(iso) => selectByIso(iso)}
+      />
+
+      <CityExplorerModal
+        open={explorerOpen}
+        onClose={() => setExplorerOpen(false)}
+        cities={civCities}
+        selectedCityId={selectedCity?.id ?? null}
+        onSelectCity={selectCity}
+      />
     </div>
   );
 }

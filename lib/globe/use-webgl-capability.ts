@@ -8,19 +8,18 @@ import {
 
 const FORCE_FALLBACK_PARAM = "nowebgl";
 
-/**
- * Client-only WebGL probe. Supports ?nowebgl=1 to force 2D fallback for QA.
- */
 export function useWebGlCapability(): {
   ready: boolean;
   capability: WebGlCapability;
   forceFallback: boolean;
   useGlobe: boolean;
+  isSoftwareGl: boolean;
 } {
   const [ready, setReady] = useState(false);
   const [capability, setCapability] = useState<WebGlCapability>({
     supported: true,
     webgl2: true,
+    software: false,
     renderer: null,
     vendor: null,
   });
@@ -41,5 +40,6 @@ export function useWebGlCapability(): {
     capability,
     forceFallback,
     useGlobe: ready && capability.supported && !forceFallback,
+    isSoftwareGl: capability.software,
   };
 }

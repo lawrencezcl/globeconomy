@@ -15,24 +15,25 @@ export type CloudLayerHandle = {
 
 export function mountCloudLayer(
   globe: GlobeMethods,
-  opts?: { reducedMotion?: boolean },
+  opts?: { reducedMotion?: boolean; softwareGl?: boolean },
 ): CloudLayerHandle {
   let disposed = false;
   let mesh: THREE.Mesh | null = null;
   let raf = 0;
   const reducedMotion = opts?.reducedMotion ?? false;
+  const softwareGl = opts?.softwareGl ?? false;
 
   const radius = globe.getGlobeRadius() * (1 + CLOUDS_ALT);
   const geometry = new THREE.SphereGeometry(radius, 64, 32);
   const material = new THREE.MeshPhongMaterial({
     transparent: true,
-    opacity: 0.2,
+    opacity: 0.18,
     emissive: new THREE.Color(0x94a3b8),
-    emissiveIntensity: 0.16,
+    emissiveIntensity: 0.14,
     depthWrite: false,
   });
 
-  const loader = new TextureLoaderCompat();
+  const loader = new THREE.TextureLoader();
   loader.load(
     TEXTURE_URL,
     (tex) => {
@@ -48,7 +49,8 @@ export function mountCloudLayer(
       mesh = new THREE.Mesh(geometry, material);
       mesh.name = "globeconomy-clouds";
       addSceneObject(globe, mesh);
-      if (!reducedMotion) {
+
+      if (!reducedMotion && !softwareGl) {
         const tick = () => {
           if (disposed || !mesh) return;
           mesh.rotation.y += CLOUDS_ROTATION_SPEED;
@@ -78,5 +80,3 @@ export function mountCloudLayer(
     },
   };
 }
-
-class TextureLoaderCompat extends THREE.TextureLoader {}

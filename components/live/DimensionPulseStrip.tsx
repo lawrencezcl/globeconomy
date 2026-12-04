@@ -118,13 +118,13 @@ export function DimensionPulseStrip({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-10 z-30 flex justify-center px-3 sm:bottom-11",
+        "pointer-events-none absolute inset-x-0 bottom-10 z-30 flex justify-center px-3 sm:bottom-11 xl:left-[26rem] xl:right-[9.5rem]",
         className,
       )}
       role="status"
       aria-label={t("aria")}
     >
-      <div className="glass-panel-subtle dimension-pulse-strip pointer-events-auto flex max-w-[calc(100vw-46rem)] min-w-0 items-stretch overflow-x-auto shadow-lg shadow-black/25 max-xl:hidden">
+      <div className="glass-panel-subtle dimension-pulse-strip pointer-events-auto flex max-w-full min-w-0 items-stretch overflow-x-auto shadow-lg shadow-black/25 max-xl:hidden">
         {chips.map((c, i) => (
           <div
             key={c.id}
