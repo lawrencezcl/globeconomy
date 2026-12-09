@@ -5,7 +5,7 @@ import {
   getSeries,
   listDeepCountries,
   type MetricId,
-} from "@/lib/deep";
+} from "@/lib/deep-server";
 import type { PulseEvent, PulseEventType } from "@/lib/pulse-event";
 
 export const dynamic = "force-dynamic";

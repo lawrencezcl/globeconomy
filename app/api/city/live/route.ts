@@ -8,7 +8,7 @@ const CACHE_HEADERS = {
 };
 
 function wikiHostForLocale(locale: string): string {
-  const short = locale.split("-")[0];
+  const short = locale.split("-")[0].toLowerCase();
   if (["zh", "ja", "ko", "es", "fr", "de", "ar", "en"].includes(short)) {
     return `${short}.wikipedia.org`;
   }
@@ -30,13 +30,22 @@ export async function GET(req: NextRequest) {
   const airUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=pm2_5,european_aqi`;
 
   const host = wikiHostForLocale(locale);
+  const isZh = locale.split("-")[0].toLowerCase() === "zh";
   const localName = (sp.get("localName") || "").trim();
   const wikiHeaders = {
     Accept: "application/json",
     "User-Agent": "GlobeConomy/1.0 (+https://globeconomy.world)",
   };
-  const primarySlug = encodeURIComponent((localName || name).replace(/\s+/g, "_"));
-  const wikiUrl = (localName || name) ? `https://${host}/api/rest_v1/page/summary/${primarySlug}` : null;
+
+  const targetTitle = localName || name;
+  const primarySlug = encodeURIComponent(targetTitle.replace(/\s+/g, "_"));
+  // E-2: Use MediaWiki Action API with variant=zh-cn for Simplified Chinese cities
+  const wikiUrl = targetTitle
+    ? isZh
+      ? `https://zh.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exchars=320&redirects=1&variant=zh-cn&format=json&formatversion=2&titles=${encodeURIComponent(targetTitle)}`
+      : `https://${host}/api/rest_v1/page/summary/${primarySlug}`
+    : null;
+
   const fallbackWikiUrl =
     name && host !== "en.wikipedia.org"
       ? `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(name.replace(/\s+/g, "_"))}`
@@ -99,16 +108,44 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const pickedWiki =
-    wikiRes.status === "fulfilled" && wikiRes.value?.ok
-      ? wikiRes.value
-      : wikiFallbackRes.status === "fulfilled" && wikiFallbackRes.value?.ok
-        ? wikiFallbackRes.value
-        : null;
   let wiki: { title: string; extract: string; url: string | null } | null = null;
-  if (pickedWiki) {
+  if (wikiRes.status === "fulfilled" && wikiRes.value?.ok) {
     try {
-      const wk = (await pickedWiki.json()) as {
+      if (isZh) {
+        const data = (await wikiRes.value.json()) as {
+          query?: { pages?: Array<{ missing?: boolean; title?: string; extract?: string }> };
+        };
+        const page = data.query?.pages?.[0];
+        if (page && !page.missing && page.extract?.trim()) {
+          const cleanTitle = page.title || targetTitle;
+          wiki = {
+            title: cleanTitle,
+            extract: page.extract.trim().slice(0, 320),
+            url: `https://zh.wikipedia.org/zh-cn/${encodeURIComponent(cleanTitle.replace(/\s+/g, "_"))}`,
+          };
+        }
+      } else {
+        const wk = (await wikiRes.value.json()) as {
+          title?: string;
+          extract?: string;
+          content_urls?: { desktop?: { page?: string } };
+        };
+        if (wk.extract) {
+          wiki = {
+            title: wk.title || name,
+            extract: wk.extract.slice(0, 320),
+            url: wk.content_urls?.desktop?.page ?? null,
+          };
+        }
+      }
+    } catch {
+      wiki = null;
+    }
+  }
+
+  if (!wiki && wikiFallbackRes.status === "fulfilled" && wikiFallbackRes.value?.ok) {
+    try {
+      const wk = (await wikiFallbackRes.value.json()) as {
         title?: string;
         extract?: string;
         content_urls?: { desktop?: { page?: string } };

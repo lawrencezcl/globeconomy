@@ -1,19 +1,28 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  CHOROPLETH_METRIC_IDS,
   getDeepCountry,
   getDeepMeta,
   getIcpCategories,
   getSeries,
   getWorldPercentile,
   getValueAtYear,
+  hydrateDeepCountries,
+  type DeepCountry,
+  type DeepMeta,
   type MetricId,
 } from "@/lib/deep";
+import { useDeepData } from "@/lib/use-deep-ready";
+import { getCountryNameByIso3 } from "@/lib/country-names";
+import { formatPerCapitaUsd, formatPct, formatUsdAmount } from "@/lib/format";
+import { buildCountryTimeSeriesCsv, triggerCsvDownload } from "@/lib/csv-export";
+import { LATEST_SNAPSHOT, formatSnapshotCitation } from "@/lib/snapshots";
 import { SeriesChart, type SeriesLine } from "@/components/charts/SeriesChart";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { cn } from "@/lib/utils";
@@ -35,15 +44,6 @@ const TAB_IDS: TabId[] = [
   "sources",
 ];
 
-const OVERVIEW_METRICS: MetricId[] = [
-  "gdpPerCapitaUsd",
-  "gdpPerCapitaPppUsd",
-  "gdpGrowthPct",
-  "cpiInflationPct",
-  "priceLevel",
-  "unemploymentPct",
-];
-
 const SERIES_OPTIONS: MetricId[] = [
   "gdpPerCapitaUsd",
   "gdpGrowthPct",
@@ -58,38 +58,104 @@ const LINE_COLORS = ["#38bdf8", "#34d399"];
 type CountryWorkbenchProps = {
   iso: string;
   initialTab?: TabId;
+  initialCountry?: DeepCountry;
+  initialMeta?: DeepMeta;
 };
 
-export function CountryWorkbench({ iso, initialTab = "overview" }: CountryWorkbenchProps) {
+export function CountryWorkbench({
+  iso,
+  initialTab = "overview",
+  initialCountry,
+  initialMeta,
+}: CountryWorkbenchProps) {
   const t = useTranslations("workbench");
+  const tAudit = useTranslations("audit");
   const locale = useLocale();
-  const country = getDeepCountry(iso);
+  const { revision } = useDeepData();
   const [tab, setTab] = useState<TabId>(initialTab);
   const [seriesPick, setSeriesPick] = useState<MetricId[]>([
     "gdpPerCapitaUsd",
     "cpiInflationPct",
   ]);
+  const [copiedCitation, setCopiedCitation] = useState(false);
 
-  const latestYear = country?.year ?? 2024;
+  useEffect(() => {
+    if (initialCountry) {
+      hydrateDeepCountries([initialCountry], initialMeta);
+    }
+  }, [initialCountry, initialMeta]);
+
+  const country = useMemo(
+    () => getDeepCountry(iso) ?? initialCountry ?? null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute when deep-index loads
+    [iso, initialCountry, revision],
+  );
+
+  const meta = useMemo(
+    () => (revision > 0 ? getDeepMeta() : initialMeta ?? getDeepMeta()),
+    [initialMeta, revision],
+  );
+
+  const localizedName = country
+    ? getCountryNameByIso3(country.iso3, locale, country.name)
+    : iso;
+  const latestYear = country?.year ?? 2025;
+  const snapshotDate = meta.fetchedAt?.slice(0, 10) || LATEST_SNAPSHOT.date;
 
   const seriesLines: SeriesLine[] = useMemo(() => {
-    return seriesPick.slice(0, 2).map((metricId, i) => ({
-      id: metricId,
-      label: t(`metrics.${metricId}` as "metrics.gdpPerCapitaUsd"),
-      color: LINE_COLORS[i] ?? "#a78bfa",
-      data: getSeries(iso, metricId),
-    }));
-  }, [seriesPick, iso, t]);
+    return seriesPick.slice(0, 2).map((metricId, i) => {
+      const storeSeries = getSeries(iso, metricId);
+      const fallbackSeries = initialCountry?.series?.[metricId] ?? [];
+      return {
+        id: metricId,
+        label: t(`metrics.${metricId}` as "metrics.gdpPerCapitaUsd"),
+        color: LINE_COLORS[i] ?? "#a78bfa",
+        data: storeSeries.length > 0 ? storeSeries : fallbackSeries,
+      };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute on deep revision
+  }, [seriesPick, iso, initialCountry, revision, t]);
 
   if (!country) {
-    return (
-      <h1 className="text-lg text-zinc-300">{t("notFound")}</h1>
+    return <h1 className="text-lg text-zinc-300">{t("notFound")}</h1>;
+  }
+
+  const icp = getIcpCategories(iso).length > 0
+    ? getIcpCategories(iso)
+    : country.icpCategories ?? [];
+  const proxyDisclaimer = icp.some((c) => c.kind !== "icp_official");
+
+  function handleExportCsv() {
+    const metrics = CHOROPLETH_METRIC_IDS.map((metricId) => {
+      const s = getSeries(iso, metricId);
+      const fallback = country?.series?.[metricId] ?? [];
+      return {
+        metricId,
+        series: s.length > 0 ? s : fallback,
+      };
+    });
+    const csv = buildCountryTimeSeriesCsv({
+      iso3: country!.iso3,
+      countryName: localizedName,
+      snapshotDate,
+      metrics,
+    });
+    triggerCsvDownload(
+      `globeconomy_${country!.iso3}_${snapshotDate}.csv`,
+      csv,
     );
   }
 
-  const icp = getIcpCategories(iso);
-  const proxyDisclaimer = icp.some((c) => c.kind !== "icp_official");
-  const meta = getDeepMeta();
+  async function handleCopyCitation() {
+    const text = formatSnapshotCitation(snapshotDate, latestYear, locale);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedCitation(true);
+      window.setTimeout(() => setCopiedCitation(false), 2000);
+    } catch {
+      /* ignore */
+    }
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -102,14 +168,42 @@ export function CountryWorkbench({ iso, initialTab = "overview" }: CountryWorkbe
             <ArrowLeft className="h-4 w-4" />
             {t("backExplore")}
           </Link>
-          <h1 className="text-2xl font-semibold text-zinc-50">{country.name}</h1>
-          <p className="font-mono text-sm text-zinc-500">{country.iso3}</p>
+          <h2 className="text-2xl font-semibold text-zinc-50">{localizedName}</h2>
+          <p className="font-mono text-sm text-zinc-500">
+            {country.iso3} · {tAudit("snapshotCitation", { date: snapshotDate })}
+          </p>
         </div>
-        <Link href={`/compare?c=${country.iso3}`}>
-          <Button type="button" variant="secondary" size="sm">
-            {t("openCompare")}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleCopyCitation}
+            className="gap-1.5 border-white/15 bg-white/5 text-xs text-zinc-200 hover:bg-white/10"
+          >
+            {copiedCitation ? (
+              <Check className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            {copiedCitation ? tAudit("copied") : tAudit("copyCitation")}
           </Button>
-        </Link>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            className="gap-1.5 border-sky-500/30 bg-sky-950/40 text-xs text-sky-200 hover:bg-sky-900/50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {tAudit("exportCsv")}
+          </Button>
+          <Link href={`/compare?c=${country.iso3}`}>
+            <Button type="button" variant="secondary" size="sm">
+              {t("openCompare")}
+            </Button>
+          </Link>
+        </div>
       </header>
 
       <nav
@@ -139,6 +233,7 @@ export function CountryWorkbench({ iso, initialTab = "overview" }: CountryWorkbe
         <OverviewTab
           iso={iso}
           country={country}
+          localizedName={localizedName}
           latestYear={latestYear}
           locale={locale}
         />
@@ -189,6 +284,7 @@ export function CountryWorkbench({ iso, initialTab = "overview" }: CountryWorkbe
       {tab === "labor" && (
         <KpiGrid
           iso={iso}
+          country={country}
           year={latestYear}
           metrics={[
             "unemploymentPct",
@@ -203,6 +299,7 @@ export function CountryWorkbench({ iso, initialTab = "overview" }: CountryWorkbe
       {tab === "external" && (
         <KpiGrid
           iso={iso}
+          country={country}
           year={latestYear}
           metrics={["tradePctGdp", "currentAccountPctGdp", "gdpGrowthPct"]}
           locale={locale}
@@ -212,6 +309,9 @@ export function CountryWorkbench({ iso, initialTab = "overview" }: CountryWorkbe
       {tab === "sources" && (
         <section className="space-y-4 text-sm text-zinc-300">
           <p>{t("sourcesIntro")}</p>
+          <p className="rounded-md border border-sky-500/20 bg-sky-950/30 px-3 py-2 text-xs text-sky-200">
+            {formatSnapshotCitation(snapshotDate, latestYear, locale)}
+          </p>
           <ul className="list-disc space-y-2 pl-5 text-zinc-400">
             {meta.sources.map((s) => (
               <li key={s}>{s}</li>
@@ -232,11 +332,13 @@ export function CountryWorkbench({ iso, initialTab = "overview" }: CountryWorkbe
 function OverviewTab({
   iso,
   country,
+  localizedName,
   latestYear,
   locale,
 }: {
   iso: string;
-  country: NonNullable<ReturnType<typeof getDeepCountry>>;
+  country: DeepCountry;
+  localizedName: string;
   latestYear: number;
   locale: string;
 }) {
@@ -248,36 +350,37 @@ function OverviewTab({
     "gdpUsd",
   ];
   const priceIds: MetricId[] = ["priceLevel", "gdpPerCapitaPppUsd"];
-
   const pct = getWorldPercentile(iso, "gdpPerCapitaUsd", latestYear);
 
   return (
-    <CardSection title={t("overviewNarrative", { name: country.name })}>
+    <CardSection title={t("overviewNarrative", { name: localizedName })}>
       <p className="mb-4 text-sm leading-relaxed text-zinc-300">
         {t("overviewCta", {
-          name: country.name,
+          name: localizedName,
           percentile: pct != null ? pct : "—",
         })}
       </p>
       <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
         {t("macroSection")}
       </h3>
-      <KpiGrid iso={iso} year={latestYear} metrics={macroIds} locale={locale} />
+      <KpiGrid iso={iso} country={country} year={latestYear} metrics={macroIds} locale={locale} />
       <h3 className="mb-2 mt-6 text-xs font-medium uppercase tracking-wider text-zinc-500">
         {t("priceSection")}
       </h3>
-      <KpiGrid iso={iso} year={latestYear} metrics={priceIds} locale={locale} />
+      <KpiGrid iso={iso} country={country} year={latestYear} metrics={priceIds} locale={locale} />
     </CardSection>
   );
 }
 
 function KpiGrid({
   iso,
+  country,
   year,
   metrics,
   locale,
 }: {
   iso: string;
+  country: DeepCountry;
   year: number;
   metrics: MetricId[];
   locale: string;
@@ -286,8 +389,10 @@ function KpiGrid({
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {metrics.map((metricId) => {
-        const spark = getSeries(iso, metricId).filter((p) => !p.isForecast);
-        const exact = getValueAtYear(iso, metricId, year);
+        const rawSeries = getSeries(iso, metricId);
+        const series = rawSeries.length > 0 ? rawSeries : country.series?.[metricId] ?? [];
+        const spark = series.filter((p) => !p.isForecast);
+        const exact = getValueAtYear(iso, metricId, year) ?? spark.find((p) => p.year === year)?.value ?? null;
         const fallback = spark.length
           ? [...spark].reverse().find((p) => p.year <= year) ?? spark[spark.length - 1]
           : null;
@@ -300,7 +405,9 @@ function KpiGrid({
             key={metricId}
             className="rounded-lg border border-white/10 bg-white/5 p-3"
           >
-            <p className="text-xs text-zinc-500">{t(`metrics.${metricId}` as "metrics.gdpPerCapitaUsd")}</p>
+            <p className="text-xs text-zinc-500">
+              {t(`metrics.${metricId}` as "metrics.gdpPerCapitaUsd")}
+            </p>
             <p className="font-mono text-lg tabular-nums text-zinc-50">
               {v != null ? formatKpi(metricId, v, locale) : t("noData")}
             </p>
@@ -309,10 +416,11 @@ function KpiGrid({
                 {t("percentile", { value: pct })}
               </span>
             )}
-            {spark.length >= 2 ? (
-              <Sparkline data={spark} className="mt-2 opacity-80" />
-            ) : null}
-            <p className="mt-1 text-[10px] text-zinc-600">{displayYear}</p>
+            {spark.length >= 2 && (
+              <div className="mt-2">
+                <Sparkline data={spark} width={160} height={28} />
+              </div>
+            )}
           </div>
         );
       })}
@@ -328,18 +436,15 @@ function IcpBars({
   locale: string;
 }) {
   const t = useTranslations("workbench");
-  if (categories.length < 4) {
-    return <p className="text-sm text-zinc-500">{t("icpEmpty")}</p>;
-  }
-  const max = Math.max(...categories.map((c) => c.value), 100);
   const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
+  const max = Math.max(100, ...categories.map((c) => c.value));
   return (
     <ul className="space-y-3">
       {categories.map((cat) => (
-        <li key={cat.id}>
-          <div className="mb-1 flex justify-between text-sm">
-            <span className="text-zinc-200">{t(`icp.${cat.id}` as "icp.food")}</span>
-            <span className="font-mono text-zinc-400 tabular-nums">
+        <li key={cat.id} className="space-y-1">
+          <div className="flex justify-between text-xs text-zinc-300">
+            <span>{t(`icp.${cat.id}` as "icp.food")}</span>
+            <span className="font-mono tabular-nums">
               {new Intl.NumberFormat(loc, { maximumFractionDigits: 0 }).format(cat.value)}
             </span>
           </div>
@@ -371,24 +476,15 @@ function CardSection({
 }
 
 function formatKpi(metricId: MetricId, v: number, locale: string): string {
-  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
   if (metricId === "gdpUsd") {
-    return new Intl.NumberFormat(loc, {
-      style: "currency",
-      currency: "USD",
-      notation: "compact",
-      maximumFractionDigits: 2,
-    }).format(v);
+    return formatUsdAmount(v, locale);
   }
   if (metricId.includes("PerCapita") || metricId === "gniPerCapitaUsd") {
-    return new Intl.NumberFormat(loc, {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(v);
+    return formatPerCapitaUsd(v, locale);
   }
   if (metricId.includes("Pct")) {
-    return `${new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(v)}%`;
+    return formatPct(v, locale);
   }
+  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
   return new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(v);
 }

@@ -8,7 +8,19 @@ export default defineConfig({
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+      runWorkerFirst: [
+        "/*",
+        "!/_next/static/*",
+        "!/*/_next/static/*",
+        "!/sitemap.xml",
+        "!/robots.txt",
+        "!/og-default.png",
+        "!/apple-touch-icon.png",
+        "!/site.webmanifest",
+        "!/manifest.json",
+        "!/data/*",
+        "!/globe/*",
+      ],
     },
     env: {
       ASSETS: bindings.assets(),

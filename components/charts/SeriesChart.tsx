@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import type { SeriesPoint } from "@/lib/deep";
+import { splitSeriesByYearGaps } from "@/lib/series-gaps";
 
 export type SeriesLine = {
   id: string;
@@ -26,6 +28,7 @@ export function SeriesChart({
   height = DEFAULT_H,
   className,
 }: SeriesChartProps) {
+  const tAudit = useTranslations("audit");
   const gid = useId();
   const dual = lines.filter((l) => l.data.length > 0).length >= 2;
   const pad = { t: 16, r: dual ? 52 : 16, b: 36, l: 52 };
@@ -40,9 +43,11 @@ export function SeriesChart({
         maxX: 2024,
         left: { min: 0, max: 1 },
         right: { min: 0, max: 1 },
+        hasAnyGap: false,
         paths: [] as {
           id: string;
           d: string;
+          dots: { cx: number; cy: number }[];
           forecast: string;
           color: string;
           axis: "left" | "right";
@@ -72,6 +77,8 @@ export function SeriesChart({
     const toX = (year: number) =>
       pad.l + ((year - minX) / (maxX - minX || 1)) * innerW;
 
+    let hasAnyGap = false;
+
     const buildPath = (
       sorted: SeriesPoint[],
       scale: { min: number; max: number },
@@ -82,44 +89,67 @@ export function SeriesChart({
         ((v - scale.min) / (scale.max - scale.min || 1)) * innerH;
 
       const actPts = sorted.filter((p) => !p.isForecast);
-      const fcStart = sorted.findIndex((p) => p.isForecast);
-      let actual = actPts
-        .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
-        .join("");
+      const fcPts = sorted.filter((p) => p.isForecast);
+      const sourceForActual = actPts.length > 0 ? actPts : sorted;
+
+      // H-4: Split series at missing years so gaps break the stroke instead of bridging
+      const segmented = splitSeriesByYearGaps(sourceForActual);
+      if (segmented.hasGaps) hasAnyGap = true;
+
+      const actualSegments: string[] = [];
+      const isolatedDots: { cx: number; cy: number }[] = [];
+      for (const seg of segmented.segments) {
+        if (seg.length === 1) {
+          isolatedDots.push({ cx: toX(seg[0].year), cy: toY(seg[0].value) });
+        } else {
+          actualSegments.push(
+            seg
+              .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
+              .join(""),
+          );
+        }
+      }
+
       let forecast = "";
-      if (fcStart >= 0) {
+      if (fcPts.length > 0) {
+        const lastActual = actPts[actPts.length - 1];
         const bridge =
-          fcStart > 0 ? [sorted[fcStart - 1], ...sorted.slice(fcStart)] : sorted.slice(fcStart);
-        forecast = bridge
-          .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
+          lastActual && fcPts[0].year - lastActual.year === 1
+            ? [lastActual, ...fcPts]
+            : fcPts;
+        const fcSegmented = splitSeriesByYearGaps(bridge);
+        forecast = fcSegmented.segments
+          .filter((seg) => seg.length >= 2)
+          .map((seg) =>
+            seg
+              .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
+              .join(""),
+          )
           .join("");
       }
-      if (!actual && sorted.length) {
-        actual = sorted
-          .map((p, i) => `${i ? "L" : "M"}${toX(p.year)},${toY(p.value)}`)
-          .join("");
-      }
-      return { actual, forecast };
+
+      return { actual: actualSegments.join(" "), dots: isolatedDots, forecast };
     };
 
     const paths = active.map((line, i) => {
       const axis: "left" | "right" = dual && i === 1 ? "right" : "left";
       const scale = axis === "right" ? right : left;
       const sorted = [...line.data].sort((a, b) => a.year - b.year);
-      const { actual, forecast } = buildPath(sorted, scale);
+      const { actual, dots, forecast } = buildPath(sorted, scale);
       return {
         id: line.id,
         d: actual,
+        dots,
         forecast,
         color: line.color,
         axis,
       };
     });
 
-    return { minX, maxX, left, right, paths };
+    return { minX, maxX, left, right, hasAnyGap, paths };
   }, [lines, dual, innerW, innerH, pad.l, pad.t]);
 
-  const { minX, maxX, left, right, paths } = layout;
+  const { minX, maxX, left, right, hasAnyGap, paths } = layout;
 
   const tickYears = useMemo(() => {
     const span = maxX - minX;
@@ -134,114 +164,128 @@ export function SeriesChart({
   const yTicks = 4;
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className={className}
-      role="img"
-      aria-label="Time series chart"
-    >
-      <defs>
-        <linearGradient id={`${gid}-grid`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.06)" />
-          <stop offset="100%" stopColor="rgba(255,255,255,0.02)" />
-        </linearGradient>
-      </defs>
-      <rect
-        x={pad.l}
-        y={pad.t}
-        width={innerW}
-        height={innerH}
-        fill={`url(#${gid}-grid)`}
-        rx={4}
-      />
-      {Array.from({ length: yTicks + 1 }, (_, i) => {
-        const t = i / yTicks;
-        const y = pad.t + innerH * (1 - t);
-        const leftV = left.min + (left.max - left.min) * t;
-        const rightV = right.min + (right.max - right.min) * t;
-        return (
-          <g key={i}>
-            <line
-              x1={pad.l}
-              x2={pad.l + innerW}
-              y1={y}
-              y2={y}
-              stroke="rgba(255,255,255,0.08)"
-            />
-            <text
-              x={pad.l - 8}
-              y={y + 4}
-              textAnchor="end"
-              className="fill-zinc-500 text-[10px]"
-              style={dual ? { fill: lines[0]?.color ?? "#a1a1aa" } : undefined}
-            >
-              {formatAxis(leftV)}
-            </text>
-            {dual && (
+    <div className="space-y-1.5">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className={className}
+        role="img"
+        aria-label="Time series chart"
+      >
+        <defs>
+          <linearGradient id={`${gid}-grid`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="rgba(255,255,255,0.06)" />
+            <stop offset="100%" stopColor="rgba(255,255,255,0.02)" />
+          </linearGradient>
+        </defs>
+        <rect
+          x={pad.l}
+          y={pad.t}
+          width={innerW}
+          height={innerH}
+          fill={`url(#${gid}-grid)`}
+          rx={4}
+        />
+        {Array.from({ length: yTicks + 1 }, (_, i) => {
+          const t = i / yTicks;
+          const y = pad.t + innerH * (1 - t);
+          const leftV = left.min + (left.max - left.min) * t;
+          const rightV = right.min + (right.max - right.min) * t;
+          return (
+            <g key={i}>
+              <line
+                x1={pad.l}
+                x2={pad.l + innerW}
+                y1={y}
+                y2={y}
+                stroke="rgba(255,255,255,0.08)"
+              />
               <text
-                x={pad.l + innerW + 8}
+                x={pad.l - 8}
                 y={y + 4}
-                textAnchor="start"
-                className="text-[10px]"
-                style={{ fill: lines[1]?.color ?? "#a1a1aa" }}
+                textAnchor="end"
+                className="fill-zinc-500 text-[10px]"
+                style={dual ? { fill: lines[0]?.color ?? "#a1a1aa" } : undefined}
               >
-                {formatAxis(rightV)}
+                {formatAxis(leftV)}
               </text>
+              {dual && (
+                <text
+                  x={pad.l + innerW + 8}
+                  y={y + 4}
+                  textAnchor="start"
+                  className="text-[10px]"
+                  style={{ fill: lines[1]?.color ?? "#a1a1aa" }}
+                >
+                  {formatAxis(rightV)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        {tickYears.map((year) => {
+          const x = pad.l + ((year - minX) / (maxX - minX || 1)) * innerW;
+          return (
+            <text
+              key={year}
+              x={x}
+              y={height - 8}
+              textAnchor="middle"
+              className="fill-zinc-500 text-[10px]"
+            >
+              {year}
+            </text>
+          );
+        })}
+        {paths.map((p) => (
+          <g key={p.id}>
+            {p.d && (
+              <path
+                d={p.d}
+                fill="none"
+                stroke={p.color}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            )}
+            {p.dots.map((dot, idx) => (
+              <circle
+                key={`${p.id}-dot-${idx}`}
+                cx={dot.cx}
+                cy={dot.cy}
+                r={2.5}
+                fill={p.color}
+              />
+            ))}
+            {p.forecast && (
+              <path
+                d={p.forecast}
+                fill="none"
+                stroke={p.color}
+                strokeWidth={2}
+                strokeDasharray="6 4"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                opacity={0.85}
+              />
             )}
           </g>
-        );
-      })}
-      {tickYears.map((year) => {
-        const x = pad.l + ((year - minX) / (maxX - minX || 1)) * innerW;
-        return (
+        ))}
+        {dual && (
           <text
-            key={year}
-            x={x}
-            y={height - 8}
+            x={width / 2}
+            y={12}
             textAnchor="middle"
-            className="fill-zinc-500 text-[10px]"
+            className="fill-zinc-500 text-[9px]"
           >
-            {year}
+            dual axis
           </text>
-        );
-      })}
-      {paths.map((p) => (
-        <g key={p.id}>
-          {p.d && (
-            <path
-              d={p.d}
-              fill="none"
-              stroke={p.color}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          )}
-          {p.forecast && (
-            <path
-              d={p.forecast}
-              fill="none"
-              stroke={p.color}
-              strokeWidth={2}
-              strokeDasharray="6 4"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              opacity={0.85}
-            />
-          )}
-        </g>
-      ))}
-      {dual && (
-        <text
-          x={width / 2}
-          y={12}
-          textAnchor="middle"
-          className="fill-zinc-500 text-[9px]"
-        >
-          dual axis
-        </text>
+        )}
+      </svg>
+      {hasAnyGap && (
+        <p className="text-[11px] text-zinc-500">{tAudit("seriesGapNote")}</p>
       )}
-    </svg>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { ArrowLeft, Copy, Check } from "lucide-react";
@@ -10,13 +10,16 @@ import {
   getIcpCategories,
   getSeries,
   getValueAtYear,
+  hydrateDeepCountries,
+  type DeepCountry,
+  type DeepMeta,
   type MetricId,
 } from "@/lib/deep";
+import { useDeepData } from "@/lib/use-deep-ready";
+import { getCountryNameByIso3 } from "@/lib/country-names";
+import { formatPerCapitaUsd, formatPct } from "@/lib/format";
 import { Sparkline } from "@/components/charts/Sparkline";
-import {
-  anonymousContext,
-  entitlements,
-} from "@/lib/entitlements";
+import { anonymousContext, entitlements } from "@/lib/entitlements";
 
 const COMPARE_METRICS: MetricId[] = [
   "gdpPerCapitaUsd",
@@ -30,21 +33,42 @@ const COMPARE_METRICS: MetricId[] = [
 type CompareStudioProps = {
   isos: string[];
   locale: string;
+  initialCountries?: DeepCountry[];
+  initialMeta?: DeepMeta;
 };
 
-export function CompareStudio({ isos, locale }: CompareStudioProps) {
+export function CompareStudio({
+  isos,
+  locale,
+  initialCountries = [],
+  initialMeta,
+}: CompareStudioProps) {
   const t = useTranslations("compareStudio");
   const loc = useLocale();
+  const { revision } = useDeepData();
   const limit = entitlements.compare.limit(anonymousContext());
   const trimmed = isos.slice(0, limit);
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    if (initialCountries.length > 0) {
+      hydrateDeepCountries(initialCountries, initialMeta);
+    }
+  }, [initialCountries, initialMeta]);
+
+  const initialByIso = useMemo(() => {
+    const m = new Map<string, DeepCountry>();
+    for (const c of initialCountries) m.set(c.iso3.toUpperCase(), c);
+    return m;
+  }, [initialCountries]);
+
   const countries = useMemo(
     () =>
       trimmed
-        .map((iso) => getDeepCountry(iso))
-        .filter((c): c is NonNullable<typeof c> => c != null),
-    [trimmed],
+        .map((iso) => getDeepCountry(iso) ?? initialByIso.get(iso.toUpperCase()) ?? null)
+        .filter((c): c is DeepCountry => c != null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute when deep-index loads
+    [trimmed, initialByIso, revision],
   );
 
   const shareUrl = useMemo(() => {
@@ -80,10 +104,7 @@ export function CompareStudio({ isos, locale }: CompareStudioProps) {
     );
   }
 
-  const year =
-    countries[0]?.year ??
-  countries[0]?.gdpPerCapitaYear ??
-    2024;
+  const year = countries[0]?.year ?? countries[0]?.gdpPerCapitaYear ?? 2025;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -118,13 +139,16 @@ export function CompareStudio({ isos, locale }: CompareStudioProps) {
               <th className="px-3 py-2 font-medium text-zinc-400">
                 {t("metric")}
               </th>
-              {countries.map((c) => (
-                <th key={c.iso3} className="px-3 py-2 font-medium text-zinc-100">
-                  <Link href={`/c/${c.iso3}`} className="hover:text-sky-300">
-                    {c.name}
-                  </Link>
-                </th>
-              ))}
+              {countries.map((c) => {
+                const name = getCountryNameByIso3(c.iso3, loc, c.name);
+                return (
+                  <th key={c.iso3} className="px-3 py-2 font-medium text-zinc-100">
+                    <Link href={`/c/${c.iso3}`} className="hover:text-sky-300">
+                      {name}
+                    </Link>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -134,10 +158,14 @@ export function CompareStudio({ isos, locale }: CompareStudioProps) {
                   {t(`metrics.${metricId}` as "metrics.gdpPerCapitaUsd")}
                 </td>
                 {countries.map((c) => {
-                  const spark = getSeries(c.iso3, metricId).filter(
-                    (p) => !p.isForecast,
-                  );
-                  const exact = getValueAtYear(c.iso3, metricId, year);
+                  const rawSeries = getSeries(c.iso3, metricId);
+                  const series =
+                    rawSeries.length > 0 ? rawSeries : c.series?.[metricId] ?? [];
+                  const spark = series.filter((p) => !p.isForecast);
+                  const exact =
+                    getValueAtYear(c.iso3, metricId, year) ??
+                    spark.find((p) => p.year === year)?.value ??
+                    null;
                   const fallback = spark.length
                     ? [...spark].reverse().find((p) => p.year <= year) ??
                       spark[spark.length - 1]
@@ -169,7 +197,13 @@ export function CompareStudio({ isos, locale }: CompareStudioProps) {
         </h2>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {countries.map((c) => (
-            <MiniIcp key={c.iso3} iso={c.iso3} name={c.name} locale={loc} />
+            <MiniIcp
+              key={c.iso3}
+              iso={c.iso3}
+              name={getCountryNameByIso3(c.iso3, loc, c.name)}
+              fallbackCats={c.icpCategories}
+              locale={loc}
+            />
           ))}
         </div>
       </section>
@@ -180,14 +214,17 @@ export function CompareStudio({ isos, locale }: CompareStudioProps) {
 function MiniIcp({
   iso,
   name,
+  fallbackCats,
   locale,
 }: {
   iso: string;
   name: string;
+  fallbackCats?: DeepCountry["icpCategories"];
   locale: string;
 }) {
   const t = useTranslations("compareStudio");
-  const cats = getIcpCategories(iso).slice(0, 4);
+  const fromStore = getIcpCategories(iso);
+  const cats = (fromStore.length > 0 ? fromStore : fallbackCats ?? []).slice(0, 4);
   const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
   return (
     <div className="rounded-lg border border-white/10 p-3">
@@ -212,16 +249,12 @@ function MiniIcp({
 }
 
 function fmt(v: number, metricId: MetricId, locale: string): string {
-  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
   if (metricId.includes("PerCapita")) {
-    return new Intl.NumberFormat(loc, {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(v);
+    return formatPerCapitaUsd(v, locale);
   }
   if (metricId.includes("Pct")) {
-    return `${new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(v)}%`;
+    return formatPct(v, locale);
   }
+  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
   return new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(v);
 }

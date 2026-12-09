@@ -1,31 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  CommandPalette,
-  useCommandPaletteShortcut,
-} from "@/components/ui/CommandPalette";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useLocale, useTranslations } from "next-intl";
+import { BarChart2, Lightbulb, LineChart, Radio } from "lucide-react";
 import { HudStatStrip } from "@/components/globe/HudStatStrip";
 import { GlobeLoading } from "@/components/globe/GlobeLoading";
-import dynamic from "next/dynamic";
-import { useSearchParams } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
-import { BarChart2, Lightbulb } from "lucide-react";
-import { LiveOpsToggle } from "@/components/live/LiveOpsPanel";
-import {
-  CommandCenterDock,
-  useCommandCenterShortcut,
-  type CommandCenterTab,
-} from "@/components/live/CommandCenterDock";
-import { MarketsToggle } from "@/components/live/RegionalMarketsBoard";
 import { TopBar } from "@/components/globe/TopBar";
-import { CountryPanel } from "@/components/globe/CountryPanel";
 import { MetricSwitcher } from "@/components/globe/MetricSwitcher";
 import { HeartbeatMode } from "@/components/globe/HeartbeatMode";
 import { CompareTray } from "@/components/globe/CompareTray";
 import { YearScrubber } from "@/components/globe/YearScrubber";
-import { RankingsPanel } from "@/components/globe/RankingsPanel";
-import { InsightsPanel } from "@/components/globe/InsightsPanel";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -33,19 +18,19 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import type { CountrySummary } from "@/lib/countries";
+import { getCountryNameByIso3 } from "@/lib/country-names";
 import {
   CHOROPLETH_METRICS,
   defaultMapYear,
   type ChoroplethMetric,
 } from "@/lib/choropleth";
 import { availableYears } from "@/lib/deep";
+import { useDeepData } from "@/lib/use-deep-ready";
+import { parseGlobeUrlState, serializeGlobeUrlState } from "@/lib/url-state";
 import type { InsightPreset } from "@/lib/insights";
-import {
-  anonymousContext,
-  entitlements,
-} from "@/lib/entitlements";
+import { anonymousContext, entitlements } from "@/lib/entitlements";
 import { cn } from "@/lib/utils";
 import {
   LivePulseProvider,
@@ -67,17 +52,15 @@ import {
 import { buildGlobeLiveLayers } from "@/lib/cinema/globe-points";
 import { useWebGlCapability } from "@/lib/globe/use-webgl-capability";
 import { CivLensLegendDock } from "@/components/civ/CivLensLegendDock";
-import { CityInspectorDrawer } from "@/components/civ/CityInspectorDrawer";
-import { CityExplorerModal } from "@/components/civ/CityExplorerModal";
+import type { CommandCenterTab } from "@/components/live/CommandCenterDock";
 import type { ContinuousScaleStats } from "@/lib/civ/lenses";
 import type { CivCity, CivHexTile, CivLensId } from "@/lib/civ/types";
 
+// P0-6: Code-split heavy 3D, charts, markets, and modal panels out of initial client bundle
 const GlobeView = dynamic(
-  () =>
-    import("@/components/globe/GlobeView").then((m) => m.GlobeView),
+  () => import("@/components/globe/GlobeView").then((m) => m.GlobeView),
   { ssr: false, loading: () => <GlobeLoading /> },
 );
-
 const GlobeFallback2D = dynamic(
   () =>
     import("@/components/globe/GlobeFallback2D").then(
@@ -85,14 +68,55 @@ const GlobeFallback2D = dynamic(
     ),
   { ssr: false, loading: () => <GlobeLoading /> },
 );
+const CommandPalette = dynamic(
+  () =>
+    import("@/components/ui/CommandPalette").then((m) => m.CommandPalette),
+  { ssr: false },
+);
+const CommandCenterDock = dynamic(
+  () =>
+    import("@/components/live/CommandCenterDock").then(
+      (m) => m.CommandCenterDock,
+    ),
+  { ssr: false },
+);
+const CountryPanel = dynamic(
+  () =>
+    import("@/components/globe/CountryPanel").then((m) => m.CountryPanel),
+  { ssr: false },
+);
+const RankingsPanel = dynamic(
+  () =>
+    import("@/components/globe/RankingsPanel").then((m) => m.RankingsPanel),
+  { ssr: false },
+);
+const InsightsPanel = dynamic(
+  () =>
+    import("@/components/globe/InsightsPanel").then((m) => m.InsightsPanel),
+  { ssr: false },
+);
+const CityInspectorDrawer = dynamic(
+  () =>
+    import("@/components/civ/CityInspectorDrawer").then(
+      (m) => m.CityInspectorDrawer,
+    ),
+  { ssr: false },
+);
+const CityExplorerModal = dynamic(
+  () =>
+    import("@/components/civ/CityExplorerModal").then(
+      (m) => m.CityExplorerModal,
+    ),
+  { ssr: false },
+);
 
 type ExploreMode = "explore" | "analyze";
 
-function parseMetric(raw: string | null): ChoroplethMetric {
-  if (raw && CHOROPLETH_METRICS.includes(raw as ChoroplethMetric)) {
-    return raw as ChoroplethMetric;
-  }
-  return "gdpPerCapitaUsd";
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!target || !(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  return target.isContentEditable;
 }
 
 export function Explorer() {
@@ -107,10 +131,13 @@ function ExplorerView() {
   const locale = useLocale();
   const { latestPulseIso3 } = useLivePulse();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const tGlobe = useTranslations("globe");
   const tModes = useTranslations("modes");
-  const tSurprise = useTranslations("surprise");
+  const tMarkets = useTranslations("markets");
+  const tLiveOps = useTranslations("liveOps");
+  const tLegal = useTranslations("legal");
+  const tAudit = useTranslations("audit");
+  const { revision: deepRevision } = useDeepData();
   const { ready: webglReady, useGlobe, isSoftwareGl } = useWebGlCapability();
 
   const [countries, setCountries] = useState<CountrySummary[]>([]);
@@ -123,8 +150,6 @@ function ExplorerView() {
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [heartbeatEnabled, setHeartbeatEnabled] = useState(false);
-  const [constellationEnabled, setConstellationEnabled] = useState(false);
-  const [constellationToast, setConstellationToast] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandCenterOpen, setCommandCenterOpen] = useState(false);
   const [commandCenterTab, setCommandCenterTab] =
@@ -138,14 +163,101 @@ function ExplorerView() {
   const [selectedCity, setSelectedCity] = useState<CivCity | null>(null);
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [lensStats, setLensStats] = useState<ContinuousScaleStats | null>(null);
-  // ImpactFlash still keys off "ops open" — mirror command center Ops tab
-  const liveOpsOpen =
-    commandCenterOpen && commandCenterTab === "ops";
+
+  // H-1: Client-side URL state (zero Next useSearchParams() SSR bailout!)
+  const [metric, setMetric] = useState<ChoroplethMetric>("gdpPerCapitaUsd");
+  const [year, setYear] = useState<number>(2025);
+  const [displayYear, setDisplayYear] = useState<number>(2025);
+  const [yearSwitching, setYearSwitching] = useState(false);
+  const [compareIsos, setCompareIsos] = useState<string[]>([]);
+  const [urlHydrated, setUrlHydrated] = useState(false);
+  const pendingFocusIsoRef = useRef<string | null>(null);
+  const pendingCityIdRef = useRef<string | null>(null);
+  const yearDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const liveOpsOpen = commandCenterOpen && commandCenterTab === "ops";
   const [liveLayers, setLiveLayers] =
     useState<LiveLayerToggles>(DEFAULT_LIVE_LAYERS);
 
   const toggleLiveLayer = useCallback((key: LiveLayerKey) => {
     setLiveLayers((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
+
+  // Hydrate deep-linked URL state once on mount (H-1)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const parsed = parseGlobeUrlState(window.location.search, CHOROPLETH_METRICS);
+    if (parsed.metric) setMetric(parsed.metric);
+    if (parsed.year != null) {
+      setYear(parsed.year);
+      setDisplayYear(parsed.year);
+    }
+    if (parsed.lens) setActiveLens(parsed.lens);
+    if (parsed.hex != null) setHexVisible(parsed.hex);
+    if (parsed.compare && parsed.compare.length > 0) {
+      setCompareIsos(
+        parsed.compare.slice(0, entitlements.compare.limit(anonymousContext())),
+      );
+    }
+    if (parsed.layers && parsed.layers.length > 0) {
+      setLiveLayers((prev) => {
+        const next = { ...prev };
+        for (const k of parsed.layers!) next[k] = true;
+        return next;
+      });
+    }
+    if (parsed.focus) pendingFocusIsoRef.current = parsed.focus;
+    if (parsed.city) pendingCityIdRef.current = parsed.city;
+    setUrlHydrated(true);
+  }, []);
+
+  // Sync compact shareable state back to URL via history.replaceState (H-1)
+  useEffect(() => {
+    if (!urlHydrated || typeof window === "undefined") return;
+    const activeLayerKeys = (Object.keys(liveLayers) as LiveLayerKey[]).filter(
+      (k) => liveLayers[k] && !DEFAULT_LIVE_LAYERS[k],
+    );
+    const qs = serializeGlobeUrlState({
+      metric,
+      year,
+      focus: selectedCity ? null : selectedIsoA3,
+      city: selectedCity?.id ?? null,
+      lens: activeLens,
+      hex: hexVisible,
+      layers: activeLayerKeys,
+      compare: compareIsos,
+    });
+    const nextUrl = `${window.location.pathname}${qs}`;
+    if (nextUrl !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [
+    urlHydrated,
+    metric,
+    year,
+    selectedIsoA3,
+    selectedCity,
+    activeLens,
+    hexVisible,
+    liveLayers,
+    compareIsos,
+  ]);
+
+  // G-3: 150ms debounced year change with visual loading veil
+  const scheduleYearChange = useCallback((nextYear: number) => {
+    setDisplayYear(nextYear);
+    setYearSwitching(true);
+    if (yearDebounceRef.current) clearTimeout(yearDebounceRef.current);
+    yearDebounceRef.current = setTimeout(() => {
+      setYear(nextYear);
+      setYearSwitching(false);
+    }, 150);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (yearDebounceRef.current) clearTimeout(yearDebounceRef.current);
+    };
   }, []);
 
   const {
@@ -163,6 +275,7 @@ function ExplorerView() {
     maritime,
     spaceKp,
   } = useGlobeLiveData(liveLayers);
+
   const { points: livePoints, rings: liveRings } = useMemo(
     () =>
       buildGlobeLiveLayers({
@@ -210,6 +323,7 @@ function ExplorerView() {
       liveLayers,
     ],
   );
+
   const latestQuakeSignal = useMemo(() => {
     if (!quakes.length) return null;
     const newest = quakes.reduce((a, b) => (b.time > a.time ? b : a));
@@ -269,7 +383,7 @@ function ExplorerView() {
       let score = 0;
       for (const hv of hazardVecs) {
         const dot = Math.max(-1, Math.min(1, hex.nx * hv.x + hex.ny * hv.y + hex.nz * hv.z));
-        if (dot < 0.992) continue; // > ~720 km
+        if (dot < 0.992) continue;
         const distKm = Math.acos(dot) * 6371;
         if (distKm < 650) {
           score += hv.weight * (1 - distKm / 650);
@@ -282,81 +396,47 @@ function ExplorerView() {
     });
   }, [rawCivHexes, activeLens, quakes, eonet]);
 
-  const toggleCommand = useCallback(
-    () => setCommandOpen((v) => !v),
-    [],
-  );
-  useCommandPaletteShortcut(toggleCommand);
-
-  const openCommandCenter = useCallback(
-    (tab: CommandCenterTab = "ops") => {
-      setSelectedCity(null);
-      setPanelOpen(false);
-      setCommandCenterTab(tab);
-      setCommandCenterOpen(true);
-    },
-    [],
-  );
+  const openCommandCenter = useCallback((tab: CommandCenterTab = "ops") => {
+    setSelectedCity(null);
+    setPanelOpen(false);
+    setCommandCenterTab(tab);
+    setCommandCenterOpen(true);
+  }, []);
 
   const toggleCommandCenterTab = useCallback(
     (tab: CommandCenterTab) => {
-      setSelectedCity(null);
-      setPanelOpen(false);
       if (commandCenterOpen && commandCenterTab === tab) {
         setCommandCenterOpen(false);
-      } else {
-        setCommandCenterTab(tab);
-        setCommandCenterOpen(true);
+        return;
       }
+      openCommandCenter(tab);
     },
-    [commandCenterOpen, commandCenterTab],
+    [commandCenterOpen, commandCenterTab, openCommandCenter],
   );
 
-  const toggleCommandCenterOps = useCallback(() => {
-    toggleCommandCenterTab("ops");
-  }, [toggleCommandCenterTab]);
+  // Global keyboard shortcuts: Cmd/Ctrl+K (Command Palette) & L (Live Ops)
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((v) => !v);
+        return;
+      }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "l" || e.key === "L")) {
+        if (isTypingTarget(e.target)) return;
+        e.preventDefault();
+        openCommandCenter("ops");
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [openCommandCenter]);
 
-  useCommandCenterShortcut(() => openCommandCenter("ops"));
-
-  const metric = useMemo(
-    () => parseMetric(searchParams.get("metric")),
-    [searchParams],
-  );
-
-  const yearParam = searchParams.get("year");
-  const compareParam = searchParams.get("compare");
-
-  const years = useMemo(() => availableYears(metric), [metric]);
-  const defaultYear = defaultMapYear(metric);
-  const year = yearParam ? Number(yearParam) : defaultYear;
-
-  const compareIsos = useMemo(() => {
-    if (!compareParam) return [];
-    return compareParam
-      .split(",")
-      .map((s) => s.trim().toUpperCase())
-      .filter(Boolean)
-      .slice(0, entitlements.compare.limit(anonymousContext()));
-  }, [compareParam]);
-
-  const syncUrl = useCallback(
-    (patch: {
-      metric?: ChoroplethMetric;
-      year?: number;
-      compare?: string[];
-    }) => {
-      const params = new URLSearchParams(searchParams.toString());
-      const m = patch.metric ?? metric;
-      const y = patch.year ?? year;
-      params.set("metric", m);
-      params.set("year", String(y));
-      const cmp = patch.compare ?? compareIsos;
-      if (cmp.length) params.set("compare", cmp.join(","));
-      else params.delete("compare");
-      router.replace(`/?${params.toString()}`);
-    },
-    [searchParams, metric, year, compareIsos, router],
-  );
+  const years = useMemo(() => {
+    const ys = availableYears(metric);
+    return ys.length > 0 ? ys : [2000, 2005, 2010, 2015, 2020, 2024, 2025];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh when deep-index loads
+  }, [metric, deepRevision]);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 768px)");
@@ -371,37 +451,6 @@ function ExplorerView() {
     if (reduced.matches) setPlaying(false);
   }, []);
 
-  const unlockConstellation = useCallback(() => {
-    setConstellationEnabled(true);
-    setConstellationToast(true);
-  }, []);
-
-  useEffect(() => {
-    if (!constellationToast) return;
-    const id = window.setTimeout(() => setConstellationToast(false), 5200);
-    return () => window.clearTimeout(id);
-  }, [constellationToast]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && constellationEnabled) {
-        setConstellationEnabled(false);
-        return;
-      }
-      // Backup unlock: Ctrl/Cmd + Shift + G
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        e.shiftKey &&
-        (e.key === "g" || e.key === "G")
-      ) {
-        e.preventDefault();
-        unlockConstellation();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [constellationEnabled, unlockConstellation]);
-
   useEffect(() => {
     if (!playing || years.length < 2) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -413,10 +462,11 @@ function ExplorerView() {
       const current = years.includes(year) ? year : years[0];
       const idx = years.indexOf(current);
       const nextYear = years[(idx + 1) % years.length];
-      syncUrl({ year: nextYear });
+      setYear(nextYear);
+      setDisplayYear(nextYear);
     }, 1200);
     return () => window.clearInterval(id);
-  }, [playing, years, year, syncUrl]);
+  }, [playing, years, year]);
 
   const onCountriesLoaded = useCallback((list: CountrySummary[]) => {
     setCountries(list);
@@ -436,16 +486,15 @@ function ExplorerView() {
       setSelectedCity(null);
       setSelectedIsoA3(isoA3);
       if (name) {
-        setSelectedName(name);
+        setSelectedName(getCountryNameByIso3(isoA3, locale, name));
       } else {
         const found = countries.find((c) => c.isoA3 === isoA3);
-        setSelectedName(
-          found
-            ? locale.startsWith("zh")
-              ? found.nameZh
-              : found.nameEn
-            : isoA3,
-        );
+        const fallback = found
+          ? locale.startsWith("zh")
+            ? found.nameZh
+            : found.nameEn
+          : isoA3;
+        setSelectedName(getCountryNameByIso3(isoA3, locale, fallback));
       }
       setCommandCenterOpen(false);
       setPanelOpen(true);
@@ -453,24 +502,41 @@ function ExplorerView() {
     [countries, locale],
   );
 
+  // Apply deep-linked ?focus=ISO once countries arrive
+  useEffect(() => {
+    if (!pendingFocusIsoRef.current || countries.length === 0) return;
+    const targetIso = pendingFocusIsoRef.current;
+    pendingFocusIsoRef.current = null;
+    selectByIso(targetIso);
+  }, [countries, selectByIso]);
+
+  // Apply deep-linked ?city=ID once cities arrive
+  useEffect(() => {
+    if (!pendingCityIdRef.current || civCities.length === 0) return;
+    const targetId = pendingCityIdRef.current;
+    pendingCityIdRef.current = null;
+    const match = civCities.find(
+      (c) => c.id === targetId || c.name.toLowerCase() === targetId.toLowerCase(),
+    );
+    if (match) selectCity(match);
+  }, [civCities, selectCity]);
+
   const toggleCompare = useCallback(
     (isoA3: string) => {
-      const next = compareIsos.includes(isoA3)
-        ? compareIsos.filter((x) => x !== isoA3)
-        : entitlements.compare.canAdd(compareIsos, anonymousContext())
-          ? [...compareIsos, isoA3]
-          : compareIsos;
-      syncUrl({ compare: next });
+      setCompareIsos((prev) =>
+        prev.includes(isoA3)
+          ? prev.filter((x) => x !== isoA3)
+          : entitlements.compare.canAdd(prev, anonymousContext())
+            ? [...prev, isoA3]
+            : prev,
+      );
     },
-    [compareIsos, syncUrl],
+    [],
   );
 
-  const removeCompare = useCallback(
-    (isoA3: string) => {
-      syncUrl({ compare: compareIsos.filter((x) => x !== isoA3) });
-    },
-    [compareIsos, syncUrl],
-  );
+  const removeCompare = useCallback((isoA3: string) => {
+    setCompareIsos((prev) => prev.filter((x) => x !== isoA3));
+  }, []);
 
   const enterAnalyze = useCallback(() => {
     if (selectedIsoA3) {
@@ -484,18 +550,23 @@ function ExplorerView() {
   const applyInsight = useCallback(
     (preset: InsightPreset) => {
       const { metric: m, year: y, compareIsos: cmp } = preset.apply;
-      syncUrl({
-        metric: m,
-        year: y ?? year,
-        compare: cmp,
-      });
-      if (cmp?.length) {
-        setSelectedIsoA3(cmp[0]);
-      }
+      setMetric(m);
+      const nextY = y ?? defaultMapYear(m);
+      setYear(nextY);
+      setDisplayYear(nextY);
+      if (cmp) setCompareIsos(cmp);
+      if (cmp?.length) setSelectedIsoA3(cmp[0]);
       setInsightsOpen(false);
     },
-    [syncUrl, year],
+    [],
   );
+
+  const handleMetricChange = useCallback((m: ChoroplethMetric) => {
+    setMetric(m);
+    const nextY = defaultMapYear(m);
+    setYear(nextY);
+    setDisplayYear(nextY);
+  }, []);
 
   return (
     <div
@@ -524,7 +595,7 @@ function ExplorerView() {
           metric={metric}
           year={year}
           heartbeatEnabled={heartbeatEnabled}
-          constellationEnabled={constellationEnabled}
+          constellationEnabled={false}
           tradeArcsEnabled={liveLayers.tradearcs}
           maritimeArcsEnabled={liveLayers.maritime}
           maritimePoints={maritime}
@@ -559,7 +630,17 @@ function ExplorerView() {
         />
       )}
 
-      <LiveTicker />
+      {yearSwitching && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute left-1/2 top-20 z-50 -translate-x-1/2 rounded-md border border-sky-400/30 bg-slate-950/90 px-3 py-1.5 text-xs text-sky-200 shadow-lg backdrop-blur-md"
+        >
+          {tAudit("updatingYear")} ({displayYear})
+        </div>
+      )}
+
+      <LiveTicker className="absolute inset-x-0 bottom-0 z-50" />
       <PulseToasts />
 
       <TopBar
@@ -567,31 +648,7 @@ function ExplorerView() {
         cities={civCities}
         onSelectCountry={(iso) => selectByIso(iso)}
         onSelectCity={selectCity}
-        onConstellationUnlock={unlockConstellation}
       />
-
-      {constellationToast && (
-        <div
-          role="status"
-          className="pointer-events-none absolute left-1/2 top-20 z-50 -translate-x-1/2 rounded-lg border border-indigo-400/40 bg-indigo-950/85 px-4 py-2.5 text-sm text-indigo-100 shadow-lg backdrop-blur-md"
-        >
-          {tSurprise("constellationFound")}
-        </div>
-      )}
-
-      {constellationEnabled && (
-        <div className="pointer-events-auto absolute right-3 top-[4.5rem] z-40 sm:right-4">
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="border border-indigo-400/30 bg-black/55 text-xs backdrop-blur-md"
-            onClick={() => setConstellationEnabled(false)}
-          >
-            {tSurprise("exitConstellation")}
-          </Button>
-        </div>
-      )}
 
       {selectedIsoA3 && selectedName && !selectedCity && (
         <HudStatStrip
@@ -602,33 +659,30 @@ function ExplorerView() {
         />
       )}
 
-      <CommandPalette
-        open={commandOpen}
-        onOpenChange={setCommandOpen}
-        countries={countries}
-        metric={metric}
-        selectedIsoA3={selectedIsoA3}
-        onSelectCountry={(iso, name) => selectByIso(iso, name)}
-        onMetricChange={(m) => syncUrl({ metric: m, year: defaultMapYear(m) })}
-        onApplyInsight={applyInsight}
-        onOpenRankings={() => setRankingsOpen(true)}
-        onOpenInsights={() => setInsightsOpen(true)}
-        onOpenLiveOps={() => openCommandCenter("ops")}
-        onOpenMarkets={() => openCommandCenter("markets")}
-        onOpenEarthCamera={() => {
-          setLiveLayers((prev) => ({ ...prev, cinema: true }));
-          openCommandCenter("cinema");
-        }}
-        onToggleQuakesLayer={() => toggleLiveLayer("quakes")}
-        quakesLayerOn={liveLayers.quakes}
-      />
+      {commandOpen && (
+        <CommandPalette
+          open={commandOpen}
+          onOpenChange={setCommandOpen}
+          countries={countries}
+          metric={metric}
+          selectedIsoA3={selectedIsoA3}
+          onSelectCountry={(iso, name) => selectByIso(iso, name)}
+          onMetricChange={handleMetricChange}
+          onApplyInsight={applyInsight}
+          onOpenRankings={() => setRankingsOpen(true)}
+          onOpenInsights={() => setInsightsOpen(true)}
+          onOpenLiveOps={() => openCommandCenter("ops")}
+          onOpenMarkets={() => openCommandCenter("markets")}
+          onOpenEarthCamera={() => {
+            setLiveLayers((prev) => ({ ...prev, cinema: true }));
+            openCommandCenter("cinema");
+          }}
+          onToggleQuakesLayer={() => toggleLiveLayer("quakes")}
+          quakesLayerOn={liveLayers.quakes}
+        />
+      )}
 
-      <div
-        className={cn(
-          // Keep a stable top so Markets / year controls do not jump when a country is selected
-          "pointer-events-none absolute left-3 top-[7.25rem] z-40 flex w-[min(calc(100vw-1.5rem),22rem)] flex-col gap-2 sm:left-4",
-        )}
-      >
+      <div className="pointer-events-none absolute left-3 top-[7.25rem] z-40 flex w-[min(calc(100vw-1.5rem),22rem)] flex-col gap-2 sm:left-4">
         <div className="pointer-events-auto glass-panel-subtle flex p-1">
           {(["explore", "analyze"] as ExploreMode[]).map((m) => (
             <button
@@ -651,10 +705,10 @@ function ExplorerView() {
         </div>
         <div className="pointer-events-auto">
           <YearScrubber
-            years={years.length ? years : [year]}
-            year={year}
+            years={years}
+            year={displayYear}
             playing={playing}
-            onYearChange={(y) => syncUrl({ year: y })}
+            onYearChange={scheduleYearChange}
             onPlayingChange={setPlaying}
           />
         </div>
@@ -679,29 +733,55 @@ function ExplorerView() {
             <Lightbulb className="h-4 w-4" />
             {tGlobe("insights")}
           </Button>
-          <MarketsToggle
-            active={commandCenterOpen && commandCenterTab === "markets"}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            aria-pressed={commandCenterOpen && commandCenterTab === "markets"}
+            className={cn(
+              "gap-1.5 border border-white/15 bg-black/50 text-xs shadow-none hover:bg-white/10",
+              commandCenterOpen &&
+                commandCenterTab === "markets" &&
+                "border-sky-400/50 bg-sky-500/20 text-sky-100",
+            )}
             onClick={() => toggleCommandCenterTab("markets")}
-          />
-          <LiveOpsToggle
-            active={commandCenterOpen && commandCenterTab === "ops"}
-            onClick={toggleCommandCenterOps}
-          />
+          >
+            <LineChart className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
+            <span>{tMarkets("toggle")}</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            aria-pressed={commandCenterOpen && commandCenterTab === "ops"}
+            className={cn(
+              "gap-1.5 border border-white/15 bg-black/50 text-xs shadow-none hover:bg-white/10",
+              commandCenterOpen &&
+                commandCenterTab === "ops" &&
+                "border-sky-400/50 bg-sky-500/20 text-sky-100",
+            )}
+            onClick={() => toggleCommandCenterTab("ops")}
+          >
+            <Radio className="h-3.5 w-3.5 text-sky-400" aria-hidden />
+            <span>{tLiveOps("toggle")}</span>
+          </Button>
         </div>
         <div className="pointer-events-auto">
           <LiveLayersBar layers={liveLayers} onToggle={toggleLiveLayer} />
         </div>
       </div>
 
-      <CommandCenterDock
-        open={commandCenterOpen}
-        onOpenChange={setCommandCenterOpen}
-        tab={commandCenterTab}
-        onTabChange={setCommandCenterTab}
-        isoA3={selectedIsoA3}
-        countryName={selectedName}
-        marketsRegion={marketRegionForIso(selectedIsoA3)}
-      />
+      {commandCenterOpen && (
+        <CommandCenterDock
+          open={commandCenterOpen}
+          onOpenChange={setCommandCenterOpen}
+          tab={commandCenterTab}
+          onTabChange={setCommandCenterTab}
+          isoA3={selectedIsoA3}
+          countryName={selectedName}
+          marketsRegion={marketRegionForIso(selectedIsoA3)}
+        />
+      )}
 
       <DimensionPulseStrip enabled={!commandCenterOpen && !panelOpen && !selectedCity} />
 
@@ -728,18 +808,38 @@ function ExplorerView() {
         <MetricSwitcher
           metric={metric}
           year={year}
-          onChange={(m) => syncUrl({ metric: m, year: defaultMapYear(m) })}
+          onChange={handleMetricChange}
           onEnableHex={() => setHexVisible(true)}
           onOpenExplorer={() => setExplorerOpen(true)}
         />
       )}
 
       {!commandCenterOpen && !panelOpen && !selectedCity && compareIsos.length === 0 && (
-        <div className="pointer-events-auto hidden sm:block sm:absolute sm:right-4 sm:bottom-11 z-[55]">
+        <div className="pointer-events-auto hidden sm:flex sm:flex-col sm:items-end sm:gap-1.5 sm:absolute sm:right-4 sm:bottom-11 z-[55]">
           <HeartbeatMode
             active={heartbeatEnabled}
             onToggle={() => setHeartbeatEnabled((v) => !v)}
           />
+          <nav
+            aria-label="Legal navigation"
+            className="flex items-center gap-2 rounded-md border border-white/10 bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-400 backdrop-blur-md"
+          >
+            <Link href="/privacy" className="hover:text-sky-300">
+              {tLegal("privacyLink")}
+            </Link>
+            <span aria-hidden>·</span>
+            <Link href="/terms" className="hover:text-sky-300">
+              {tLegal("termsLink")}
+            </Link>
+            <span aria-hidden>·</span>
+            <Link href="/about" className="hover:text-sky-300">
+              {tLegal("aboutLink")}
+            </Link>
+            <span aria-hidden>·</span>
+            <Link href="/contact" className="hover:text-sky-300">
+              {tLegal("contactLink")}
+            </Link>
+          </nav>
         </div>
       )}
 
@@ -750,23 +850,23 @@ function ExplorerView() {
         year={year}
         onSelect={(iso) => selectByIso(iso)}
         onRemove={removeCompare}
-        onClear={() => syncUrl({ compare: [] })}
+        onClear={() => setCompareIsos([])}
       />
 
-
-
-      <CountryPanel
-        open={panelOpen}
-        onOpenChange={setPanelOpen}
-        countryName={selectedName}
-        isoA3={selectedIsoA3}
-        side={panelSide}
-        compareIsos={compareIsos}
-        onToggleCompare={toggleCompare}
-        year={year}
-        metric={metric}
-        onFocusLive={() => openCommandCenter("living")}
-      />
+      {panelOpen && (
+        <CountryPanel
+          open={panelOpen}
+          onOpenChange={setPanelOpen}
+          countryName={selectedName}
+          isoA3={selectedIsoA3}
+          side={panelSide}
+          compareIsos={compareIsos}
+          onToggleCompare={toggleCompare}
+          year={year}
+          metric={metric}
+          onFocusLive={() => openCommandCenter("living")}
+        />
+      )}
 
       <Sheet open={rankingsOpen} onOpenChange={setRankingsOpen}>
         <SheetContent side="right" className="w-[min(100%,22rem)]">
@@ -774,14 +874,16 @@ function ExplorerView() {
             <SheetTitle>{tGlobe("rankings")}</SheetTitle>
           </SheetHeader>
           <div className="overflow-y-auto px-4 pb-6">
-            <RankingsPanel
-              metric={metric}
-              year={year}
-              onSelectCountry={(iso) => {
-                selectByIso(iso);
-                setRankingsOpen(false);
-              }}
-            />
+            {rankingsOpen && (
+              <RankingsPanel
+                metric={metric}
+                year={year}
+                onSelectCountry={(iso) => {
+                  selectByIso(iso);
+                  setRankingsOpen(false);
+                }}
+              />
+            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -792,28 +894,32 @@ function ExplorerView() {
             <SheetTitle>{tGlobe("insights")}</SheetTitle>
           </SheetHeader>
           <div className="px-4 pb-6">
-            <InsightsPanel onApply={applyInsight} />
+            {insightsOpen && <InsightsPanel onApply={applyInsight} />}
           </div>
         </SheetContent>
       </Sheet>
 
-      <CityInspectorDrawer
-        city={selectedCity}
-        allCities={civCities}
-        onClose={() => {
-          setSelectedCity(null);
-          setSelectedIsoA3(null);
-        }}
-        onSelectCountry={(iso) => selectByIso(iso)}
-      />
+      {selectedCity && (
+        <CityInspectorDrawer
+          city={selectedCity}
+          allCities={civCities}
+          onClose={() => {
+            setSelectedCity(null);
+            setSelectedIsoA3(null);
+          }}
+          onSelectCountry={(iso) => selectByIso(iso)}
+        />
+      )}
 
-      <CityExplorerModal
-        open={explorerOpen}
-        onClose={() => setExplorerOpen(false)}
-        cities={civCities}
-        selectedCityId={selectedCity?.id ?? null}
-        onSelectCity={selectCity}
-      />
+      {explorerOpen && (
+        <CityExplorerModal
+          open={explorerOpen}
+          onClose={() => setExplorerOpen(false)}
+          cities={civCities}
+          selectedCityId={selectedCity?.id ?? null}
+          onSelectCity={selectCity}
+        />
+      )}
     </div>
   );
 }

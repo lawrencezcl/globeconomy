@@ -1,3 +1,5 @@
+import { getCountryNameByIso3 } from "@/lib/country-names";
+
 export type CountryFeatureProperties = {
   ADMIN?: string;
   NAME?: string;
@@ -29,27 +31,33 @@ export function getLocalizedCountryName(
   props: CountryFeatureProperties,
   locale: string,
 ): string {
-  if (locale.startsWith("zh")) {
-    return (
-      props.NAME_ZH ||
+  const iso = resolveIsoA3(props);
+  const fallback = locale.startsWith("zh")
+    ? props.NAME_ZH ||
       props.NAME_ZHT ||
       props.NAME_EN ||
       props.NAME ||
       props.ADMIN ||
       "—"
-    );
+    : props.NAME_EN || props.NAME || props.ADMIN || "—";
+  if (iso && iso !== "UNK") {
+    return getCountryNameByIso3(iso, locale, fallback);
   }
-  return props.NAME_EN || props.NAME || props.ADMIN || "—";
+  return fallback;
 }
 
 export function featureToSummary(
   props: CountryFeatureProperties,
 ): CountrySummary {
+  const iso = resolveIsoA3(props);
+  const nameEn = props.NAME_EN || props.NAME || props.ADMIN || "—";
   return {
-    id: resolveIsoA3(props),
-    isoA3: resolveIsoA3(props),
-    nameEn: props.NAME_EN || props.NAME || props.ADMIN || "—",
-    nameZh: props.NAME_ZH || props.NAME_ZHT || props.NAME_EN || props.NAME || "—",
+    id: iso,
+    isoA3: iso,
+    nameEn,
+    nameZh:
+      props.NAME_ZH ||
+      getCountryNameByIso3(iso, "zh", props.NAME_ZHT || nameEn),
   };
 }
 
@@ -60,12 +68,11 @@ export function filterCountries(
 ): CountrySummary[] {
   const q = query.trim().toLowerCase();
   if (!q) return countries.slice(0, 12);
-
   return countries
     .filter((c) => {
-      const primary = locale.startsWith("zh") ? c.nameZh : c.nameEn;
+      const localized = getCountryNameByIso3(c.isoA3, locale, c.nameEn);
       return (
-        primary.toLowerCase().includes(q) ||
+        localized.toLowerCase().includes(q) ||
         c.nameEn.toLowerCase().includes(q) ||
         c.nameZh.toLowerCase().includes(q) ||
         c.isoA3.toLowerCase().includes(q)

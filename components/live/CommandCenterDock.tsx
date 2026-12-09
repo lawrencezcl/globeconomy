@@ -157,7 +157,6 @@ export function CommandCenterDock({
           ) : null}
           {tab === "markets" ? (
             <div className="flex flex-col gap-3 px-0.5">
-              <PolymarketBoard />
               <RegionalMarketsBoard
                 open={open && tab === "markets"}
                 onOpenChange={(next) => {
@@ -166,6 +165,7 @@ export function CommandCenterDock({
                 embedded
                 preferredRegion={marketsRegion}
               />
+              <PolymarketBoard />
               <FinanceNewsRail layout="vertical" />
             </div>
           ) : null}

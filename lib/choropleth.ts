@@ -6,6 +6,7 @@ import {
   type MetricId,
 } from "@/lib/deep";
 import type { CountryEconomy } from "@/lib/mock-economy";
+import { formatPerCapitaUsd, formatPct, formatUsdAmount } from "@/lib/format";
 
 /** Choropleth metrics — same ids as deep MAP_METRICS. */
 export type ChoroplethMetric = MetricId;
@@ -47,7 +48,7 @@ function displayValue(
   metric: ChoroplethMetric,
   year?: number,
 ): number | null {
-  let v = choroplethValueForMetric(isoA3, metric, year);
+  const v = choroplethValueForMetric(isoA3, metric, year);
   if (v == null) {
     const eco = getCountryEconomy(isoA3);
     if (metric === "gdpUsd") return eco.gdpUsdBn;
@@ -109,10 +110,8 @@ export function colorForMetric(
   if (compareIsos.includes(isoA3)) {
     return "rgba(52, 211, 153, 0.55)";
   }
-
   const value = displayValue(isoA3, metric, year);
   if (value == null) return "rgba(30, 41, 59, 0.45)";
-
   const [lo, hi] = DOMAIN[metric] ?? [value * 0.5, value * 1.5];
   const t = (value - lo) / (hi - lo || 1);
   return lerpColor(t);
@@ -126,7 +125,6 @@ export function legendStops(metric: ChoroplethMetric, year?: number): {
   void year;
   const [lo, hi] = DOMAIN[metric] ?? [0, 100];
   const format = (n: number) => formatLegend(metric, n);
-
   return {
     labelLow: format(lo),
     labelHigh: format(hi),
@@ -139,22 +137,15 @@ export function formatMetricValue(
   value: number,
   locale: string,
 ): string {
-  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
-  if (metric === "gdpPerCapitaUsd" || metric === "gdpPerCapitaPppUsd" || metric === "gniPerCapitaUsd") {
-    return new Intl.NumberFormat(loc, {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(value);
+  if (
+    metric === "gdpPerCapitaUsd" ||
+    metric === "gdpPerCapitaPppUsd" ||
+    metric === "gniPerCapitaUsd"
+  ) {
+    return formatPerCapitaUsd(value, locale);
   }
   if (metric === "gdpUsd") {
-    // Always raw USD (WDI / pulse deltas). Never treat small values as "bn".
-    return new Intl.NumberFormat(loc, {
-      style: "currency",
-      currency: "USD",
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(value);
+    return formatUsdAmount(value, locale);
   }
   if (
     metric === "cpiInflationPct" ||
@@ -164,8 +155,9 @@ export function formatMetricValue(
     metric === "tradePctGdp" ||
     metric === "currentAccountPctGdp"
   ) {
-    return `${new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(value)}%`;
+    return formatPct(value, locale);
   }
+  const loc = locale.startsWith("zh") ? "zh-CN" : "en-US";
   if (metric === "lifeExpectancy") {
     return `${new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }).format(value)} yrs`;
   }
@@ -173,11 +165,15 @@ export function formatMetricValue(
 }
 
 function formatLegend(metric: ChoroplethMetric, n: number): string {
-  if (metric === "gdpPerCapitaUsd" || metric === "gdpPerCapitaPppUsd" || metric === "gniPerCapitaUsd") {
-    return `$${(n / 1000).toFixed(0)}k`;
+  if (
+    metric === "gdpPerCapitaUsd" ||
+    metric === "gdpPerCapitaPppUsd" ||
+    metric === "gniPerCapitaUsd"
+  ) {
+    return `US$${(n / 1000).toFixed(0)}k`;
   }
   if (metric === "gdpUsd") {
-    return n >= 1000 ? `${(n / 1000).toFixed(0)}k bn` : String(Math.round(n));
+    return n >= 1000 ? `US$${(n / 1000).toFixed(0)}T` : `US$${Math.round(n)}B`;
   }
   if (metric.includes("Pct") || metric === "lifeExpectancy") {
     return metric === "lifeExpectancy" ? `${Math.round(n)}y` : `${n.toFixed(0)}%`;

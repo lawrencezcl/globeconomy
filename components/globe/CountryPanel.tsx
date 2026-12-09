@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ExternalLink, Globe2, Calculator } from "lucide-react";
+import { ExternalLink, Globe2, Calculator, Download } from "lucide-react";
 import { LivingBoard } from "@/components/live/LivingBoard";
 import {
   Sheet,
@@ -14,11 +14,17 @@ import {
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import {
+  CHOROPLETH_METRIC_IDS,
+  getDeepMeta,
   getSeries,
   getValueAtYear,
   getWorldPercentile,
   type MetricId,
 } from "@/lib/deep";
+import { useDeepData } from "@/lib/use-deep-ready";
+import { getCountryNameByIso3 } from "@/lib/country-names";
+import { buildCountryTimeSeriesCsv, triggerCsvDownload } from "@/lib/csv-export";
+import { LATEST_SNAPSHOT, formatSnapshotCitation } from "@/lib/snapshots";
 import {
   formatMetricValue,
   type ChoroplethMetric,
@@ -79,11 +85,18 @@ export function CountryPanel({
   const t = useTranslations("panel");
   const tLiving = useTranslations("living");
   const tCc = useTranslations("commandCenter");
+  const tAudit = useTranslations("audit");
+  const { revision } = useDeepData();
   const [livingOpen, setLivingOpen] = useState(false);
   const [wiki, setWiki] = useState<WikiCountryBrief | null>(null);
   const [fxRates, setFxRates] = useState<Record<string, number> | null>(null);
   const [usdInput, setUsdInput] = useState("100");
   const locale = useLocale();
+
+  const localizedName = isoA3
+    ? getCountryNameByIso3(isoA3, locale, countryName ?? isoA3)
+    : countryName ?? t("title");
+
   const ctx = anonymousContext();
   const limit = entitlements.compare.limit(ctx);
   const inCompare = isoA3 ? compareIsos.includes(isoA3) : false;
@@ -91,21 +104,32 @@ export function CountryPanel({
     isoA3 != null &&
     (inCompare || entitlements.compare.canAdd(compareIsos, ctx));
 
-  const focus = isoA3
-    ? valueNearYear(isoA3, metric, year)
-    : { value: null, year: null };
-  const pct =
-    isoA3 && focus.value != null && focus.year != null
-      ? getWorldPercentile(isoA3, metric, focus.year)
-      : null;
+  const focus = useMemo(
+    () => (isoA3 ? valueNearYear(isoA3, metric, year) : { value: null, year: null }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute when deep-index finishes loading
+    [isoA3, metric, year, revision],
+  );
+  const pct = useMemo(
+    () =>
+      isoA3 && focus.value != null && focus.year != null
+        ? getWorldPercentile(isoA3, metric, focus.year)
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute on deep revision
+    [isoA3, focus.value, focus.year, metric, revision],
+  );
+
+  const snapshotDate = getDeepMeta().fetchedAt?.slice(0, 10) || LATEST_SNAPSHOT.date;
 
   useEffect(() => {
-    if (!open || !isoA3 || !countryName) {
+    if (!open || !isoA3) {
       setWiki(null);
       return;
     }
     let cancelled = false;
-    const params = new URLSearchParams({ name: countryName, locale });
+    const params = new URLSearchParams({
+      name: localizedName || countryName || isoA3,
+      locale,
+    });
     fetch(`/api/wiki/${encodeURIComponent(isoA3)}?${params.toString()}`)
       .then((r) => (r.ok ? (r.json() as Promise<{ brief?: WikiCountryBrief | null }>) : null))
       .then((d) => {
@@ -117,12 +141,12 @@ export function CountryPanel({
     return () => {
       cancelled = true;
     };
-  }, [open, isoA3, countryName, locale]);
+  }, [open, isoA3, localizedName, countryName, locale]);
 
   useEffect(() => {
     if (!open || fxRates) return;
     let cancelled = false;
-    fetch("/api/cinema/fx")
+    fetch("/api/fx")
       .then((r) => (r.ok ? (r.json() as Promise<{ rates?: Record<string, number> }>) : null))
       .then((d) => {
         if (!cancelled && d?.rates) setFxRates(d.rates);
@@ -135,14 +159,16 @@ export function CountryPanel({
 
   const currency = isoA3 ? currencyForIso3(isoA3) : null;
   const usdRate = useMemo(() => {
-    if (!currency) return null;
+    if (!currency || !fxRates) return null;
     if (currency === "USD") return 1;
-    return fxRates?.[currency] ?? null;
+    return fxRates[currency] ?? null;
   }, [currency, fxRates]);
 
-  const priceLevelVal = isoA3
-    ? valueNearYear(isoA3, "priceLevel", year).value
-    : null;
+  const priceLevelVal = useMemo(
+    () => (isoA3 ? valueNearYear(isoA3, "priceLevel", year).value : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute on deep revision
+    [isoA3, year, revision],
+  );
 
   const fxCalc = useMemo(() => {
     const num = Number.parseFloat(usdInput);
@@ -153,11 +179,26 @@ export function CountryPanel({
     });
   }, [usdInput, usdRate, priceLevelVal]);
 
+  function handleExportCsv() {
+    if (!isoA3) return;
+    const metrics = CHOROPLETH_METRIC_IDS.map((metricId) => ({
+      metricId,
+      series: getSeries(isoA3, metricId),
+    }));
+    const csv = buildCountryTimeSeriesCsv({
+      iso3: isoA3,
+      countryName: localizedName,
+      snapshotDate,
+      metrics,
+    });
+    triggerCsvDownload(`globeconomy_${isoA3}_${snapshotDate}.csv`, csv);
+  }
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={side} className="overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>{countryName || t("title")}</SheetTitle>
+          <SheetTitle>{localizedName || t("title")}</SheetTitle>
           <SheetDescription>
             {isoA3 ? `${t("iso")}: ${isoA3}` : t("title")}
             {pct != null && (
@@ -199,9 +240,18 @@ export function CountryPanel({
                     {wiki.extract}
                   </p>
                 </div>
+                <p className="mt-2 border-t border-white/5 pt-1.5 text-[10px] text-zinc-500">
+                  <a
+                    href={wiki.pageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-sky-300 hover:underline"
+                  >
+                    {tAudit("wikiAttribution", { title: wiki.title })}
+                  </a>
+                </p>
               </div>
             )}
-
             {PREVIEW_METRICS.map(({ id, labelKey }) => {
               const { value, year: y } = valueNearYear(isoA3, id, year);
               return (
@@ -219,6 +269,10 @@ export function CountryPanel({
               );
             })}
             <MetricRow label={t("year")} value={String(year)} />
+
+            <p className="rounded-md border border-white/8 bg-white/[0.02] px-2.5 py-2 text-[10px] leading-relaxed text-zinc-400">
+              {formatSnapshotCitation(snapshotDate, focus.year ?? year, locale)}
+            </p>
 
             {(fxCalc.localAmount != null || fxCalc.pppEquivalentUsd != null) && (
               <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
@@ -260,7 +314,7 @@ export function CountryPanel({
                     </span>
                     <span className="font-mono font-semibold tabular-nums text-emerald-300">
                       {fxCalc.pppEquivalentUsd != null
-                        ? `$${fxCalc.pppEquivalentUsd.toLocaleString()} US eq.`
+                        ? `US$${fxCalc.pppEquivalentUsd.toLocaleString()} US eq.`
                         : "—"}
                     </span>
                   </div>
@@ -270,7 +324,6 @@ export function CountryPanel({
                 </p>
               </div>
             )}
-
             <Button
               type="button"
               className="w-full border-sky-500/30 bg-sky-950/40 text-sky-100 shadow-[0_0_20px_-8px_rgba(56,189,248,0.5)] hover:bg-sky-900/50"
@@ -289,11 +342,22 @@ export function CountryPanel({
                 {tCc("focusLive")}
               </Button>
             ) : null}
-            <Link href={`/c/${isoA3}`} className="block">
-              <Button type="button" className="w-full" variant="default">
-                {t("openWorkbench")}
+            <div className="grid grid-cols-2 gap-2">
+              <Link href={`/c/${isoA3}`} className="block">
+                <Button type="button" className="w-full" variant="default">
+                  {t("openWorkbench")}
+                </Button>
+              </Link>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full gap-1.5 border-white/15 bg-white/5 text-zinc-100 hover:bg-white/10"
+                onClick={handleExportCsv}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden />
+                {tAudit("exportCsv")}
               </Button>
-            </Link>
+            </div>
             <div className="pt-1">
               {inCompare ? (
                 <Button
@@ -331,7 +395,7 @@ export function CountryPanel({
         open={livingOpen}
         onOpenChange={setLivingOpen}
         isoA3={isoA3}
-        countryName={countryName}
+        countryName={localizedName}
         side={side === "bottom" ? "bottom" : "right"}
       />
     </Sheet>

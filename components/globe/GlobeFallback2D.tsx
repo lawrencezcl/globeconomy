@@ -9,6 +9,8 @@ import {
 import type { CountrySummary } from "@/lib/countries";
 import { filterCountries } from "@/lib/countries";
 import { getRanking, listDeepCountries } from "@/lib/deep";
+import { useDeepData } from "@/lib/use-deep-ready";
+import { getCountryNameByIso3 } from "@/lib/country-names";
 import { cn } from "@/lib/utils";
 
 type GlobeFallback2DProps = {
@@ -35,6 +37,8 @@ export function GlobeFallback2D({
   onSelectCountry,
 }: GlobeFallback2DProps) {
   const t = useTranslations("globe");
+  const { revision } = useDeepData();
+  void revision;
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -107,7 +111,7 @@ export function GlobeFallback2D({
           aria-label={t("fallbackListLabel")}
         >
           {filtered.map((c, i) => {
-            const name = locale.startsWith("zh") ? c.nameZh : c.nameEn;
+            const name = getCountryNameByIso3(c.isoA3, locale, locale.startsWith("zh") ? c.nameZh : c.nameEn);
             const value = valueByIso.get(c.isoA3) ?? null;
             const selected = c.isoA3 === selectedIsoA3;
             const compared = compareIsos.includes(c.isoA3);

@@ -7,6 +7,8 @@ import {
   type ChoroplethMetric,
 } from "@/lib/choropleth";
 import { getSeries, getValueAtYear, type MetricId } from "@/lib/deep";
+import { useDeepData } from "@/lib/use-deep-ready";
+import { getCountryNameByIso3 } from "@/lib/country-names";
 import { cn } from "@/lib/utils";
 
 type HudStatStripProps = {
@@ -124,6 +126,9 @@ export function HudStatStrip({
   const locale = useLocale();
   const t = useTranslations("metrics");
   const tHud = useTranslations("command");
+  const { revision } = useDeepData();
+  void revision;
+  const displayName = getCountryNameByIso3(isoA3, locale, countryName);
 
   return (
     <div
@@ -136,7 +141,7 @@ export function HudStatStrip({
             {tHud("hudSelected")}
           </span>
           <span className="max-w-[8rem] truncate text-xs font-semibold text-zinc-50 sm:max-w-xs">
-            {countryName}
+            {displayName}
           </span>
           <span className="font-mono text-[10px] text-zinc-500">{isoA3}</span>
         </div>

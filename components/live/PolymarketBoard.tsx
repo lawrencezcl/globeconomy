@@ -14,6 +14,7 @@ function formatUsdCompact(n: number): string {
 
 export function PolymarketBoard() {
   const t = useTranslations("markets");
+  const tAudit = useTranslations("audit");
   const [items, setItems] = useState<MacroPredictionMarket[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -38,11 +39,14 @@ export function PolymarketBoard() {
       aria-label={t("polymarketTitle")}
       className="rounded-lg border border-white/10 bg-black/35 p-3"
     >
-      <div className="mb-1.5 flex items-center justify-between gap-2">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold text-sky-100">
           <TrendingUp className="h-3.5 w-3.5 text-sky-400" aria-hidden />
           {t("polymarketTitle")}
         </h3>
+        <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">
+          {tAudit("polymarketDisclaimer")}
+        </span>
       </div>
       <p className="mb-2.5 text-[10px] text-zinc-400">{t("polymarketNote")}</p>
 

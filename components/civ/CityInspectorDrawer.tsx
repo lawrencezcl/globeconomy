@@ -48,6 +48,7 @@ export function CityInspectorDrawer({
 }: Props) {
   const locale = useLocale();
   const t = useTranslations("civ");
+  const tAudit = useTranslations("audit");
   const rtl = isRtlLocale(locale);
   const reqKey = city ? `${city.id}:${locale}` : null;
   const [liveState, setLiveState] = useState<{
@@ -212,16 +213,19 @@ export function CityInspectorDrawer({
           {live?.wiki?.extract && (
             <div className="mt-2.5 border-t border-white/10 pt-2 text-xs leading-relaxed text-slate-300">
               <p>{live.wiki.extract}</p>
-              {live.wiki.url && (
-                <a
-                  href={live.wiki.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 inline-flex items-center gap-1 text-[11px] text-sky-300 hover:underline"
-                >
-                  Wikipedia <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              )}
+              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+                <span>{tAudit("wikiAttribution", { title: live.wiki.title })}</span>
+                {live.wiki.url && (
+                  <a
+                    href={live.wiki.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] text-sky-300 hover:underline"
+                  >
+                    Wikipedia <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
             </div>
           )}
         </div>

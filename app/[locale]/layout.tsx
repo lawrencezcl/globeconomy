@@ -5,6 +5,7 @@ import { getMessages, getTranslations, setRequestLocale } from "next-intl/server
 import { DM_Sans, JetBrains_Mono } from "next/font/google";
 import { routing } from "@/i18n/routing";
 import { isRtlLocale } from "@/lib/civ/localization";
+import { SITE_URL, buildSeoMetadata } from "@/lib/seo";
 import "../globals.css";
 
 const dmSans = DM_Sans({
@@ -32,10 +33,21 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "meta" });
+  const safeLocale = hasLocale(routing.locales, locale) ? locale : routing.defaultLocale;
+  const t = await getTranslations({ locale: safeLocale, namespace: "meta" });
   return {
-    title: t("title"),
-    description: t("description"),
+    metadataBase: new URL(SITE_URL),
+    icons: {
+      icon: "/favicon.ico",
+      apple: "/apple-touch-icon.png",
+    },
+    manifest: "/site.webmanifest",
+    ...buildSeoMetadata({
+      locale: safeLocale,
+      subPath: "",
+      title: t("title"),
+      description: t("description"),
+    }),
   };
 }
 

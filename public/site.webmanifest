@@ -1,0 +1,16 @@
+{
+  "name": "GlobeConomy",
+  "short_name": "GlobeConomy",
+  "description": "Explore 218 economies, 3,113 cities, World Bank WDI indicators, and live telemetry on an interactive 3D globe.",
+  "start_url": "/en",
+  "display": "standalone",
+  "background_color": "#030712",
+  "theme_color": "#030712",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

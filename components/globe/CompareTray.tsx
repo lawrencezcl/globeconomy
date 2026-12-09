@@ -5,6 +5,8 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import { choroplethValueForMetric } from "@/lib/deep";
+import { useDeepData } from "@/lib/use-deep-ready";
+import { getCountryNameByIso3 } from "@/lib/country-names";
 import { entitlements, anonymousContext } from "@/lib/entitlements";
 import type { CountrySummary } from "@/lib/countries";
 import type { ChoroplethMetric } from "@/lib/choropleth";
@@ -32,6 +34,8 @@ export function CompareTray({
   const t = useTranslations("compare");
   const tMetrics = useTranslations("metrics");
   const locale = useLocale();
+  const { revision } = useDeepData();
+  void revision;
   const limit = entitlements.compare.limit(anonymousContext());
   const mapYear = year ?? defaultMapYear(metric);
 
@@ -51,17 +55,16 @@ export function CompareTray({
           {t("clear")}
         </Button>
       </div>
-
       <ul className="space-y-2">
         {compareIsos.map((iso) => {
           const summary = countries.find((c) => c.isoA3 === iso);
-          const name = summary
+          const fallbackName = summary
             ? locale.startsWith("zh")
               ? summary.nameZh
               : summary.nameEn
             : iso;
+          const name = getCountryNameByIso3(iso, locale, fallbackName);
           const value = choroplethValueForMetric(iso, metric, mapYear);
-
           return (
             <li
               key={iso}
@@ -91,7 +94,6 @@ export function CompareTray({
           );
         })}
       </ul>
-
       {compareIsos.length >= 2 && (
         <Link
           href={`/compare?c=${compareIsos.join(",")}`}
@@ -100,7 +102,6 @@ export function CompareTray({
           {t("openStudio")}
         </Link>
       )}
-
       <p className="mt-2 text-[10px] text-zinc-600">
         {t("limitHint", { limit })}
       </p>

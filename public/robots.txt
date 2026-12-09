@@ -1,0 +1,9 @@
+# GlobeConomy robots.txt — https://globeconomy.world
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /*?*panel=
+Disallow: /*?*layer=
+Disallow: /*?*m=
+
+Sitemap: https://globeconomy.world/sitemap.xml

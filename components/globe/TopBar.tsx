@@ -1,78 +1,58 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Globe2, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { routing, type AppLocale } from "@/i18n/routing";
 import { filterCountries, type CountrySummary } from "@/lib/countries";
+import { getCountryNameByIso3 } from "@/lib/country-names";
 import { getLocalizedCityName, LOCALE_LABELS, type SupportedLocale } from "@/lib/civ/localization";
 import type { CivCity } from "@/lib/civ/types";
-
-const BRAND_CLICKS = 5;
-const BRAND_WINDOW_MS = 4000;
-const LONG_PRESS_MS = 650;
 
 type TopBarProps = {
   countries: CountrySummary[];
   cities?: CivCity[];
   onSelectCountry: (isoA3: string) => void;
   onSelectCity?: (city: CivCity) => void;
-  onConstellationUnlock?: () => void;
 };
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!target || !(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  return target.isContentEditable;
+}
 
 export function TopBar({
   countries,
   cities = [],
   onSelectCountry,
   onSelectCity,
-  onConstellationUnlock,
 }: TopBarProps) {
   const brand = useTranslations("brand");
   const tNav = useTranslations("nav");
   const tCiv = useTranslations("civ");
-  const tSurprise = useTranslations("surprise");
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const brandClicksRef = useRef(0);
-  const brandWindowStartRef = useRef(0);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const unlockConstellation = useCallback(() => {
-    onConstellationUnlock?.();
-  }, [onConstellationUnlock]);
-
-  const onBrandClick = useCallback(() => {
-    if (!onConstellationUnlock) return;
-    const now = Date.now();
-    if (now - brandWindowStartRef.current > BRAND_WINDOW_MS) {
-      brandClicksRef.current = 0;
-      brandWindowStartRef.current = now;
-    }
-    brandClicksRef.current += 1;
-    if (brandClicksRef.current >= BRAND_CLICKS) {
-      brandClicksRef.current = 0;
-      unlockConstellation();
-    }
-  }, [onConstellationUnlock, unlockConstellation]);
-
-  const onBrandPointerDown = useCallback(() => {
-    if (!onConstellationUnlock) return;
-    longPressTimerRef.current = setTimeout(() => {
-      unlockConstellation();
-    }, LONG_PRESS_MS);
-  }, [onConstellationUnlock, unlockConstellation]);
-
-  const clearLongPress = useCallback(() => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
+  // G-3: Global '/' shortcut to focus search bar; Esc blurs & closes dropdown
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (isTypingTarget(e.target)) return;
+        e.preventDefault();
+        inputRef.current?.focus();
+        setOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const cityResults = useMemo(() => {
@@ -106,21 +86,15 @@ export function TopBar({
 
   return (
     <header className="pointer-events-none absolute inset-x-0 top-0 z-50 flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
-      {/* Zone 1: Single-line Brand wordmark */}
-      <button
-        type="button"
-        onClick={onBrandClick}
-        onPointerDown={onBrandPointerDown}
-        onPointerUp={clearLongPress}
-        onPointerCancel={clearLongPress}
-        onPointerLeave={clearLongPress}
-        title={tSurprise("brandHint")}
-        className="pointer-events-auto order-1 flex items-center gap-2 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-left border border-white/10"
+      {/* Zone 1: Brand wordmark linking cleanly to globe home */}
+      <Link
+        href="/"
+        className="pointer-events-auto order-1 flex items-center gap-2 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-left border border-white/10 hover:border-sky-400/40 transition-colors"
       >
         <span className="text-sm font-bold tracking-tight text-white whitespace-nowrap shrink-0">
           {brand("name")}
         </span>
-      </button>
+      </Link>
 
       {/* Zone 2: Unified City + Country Search */}
       <div className="pointer-events-auto order-3 relative w-full sm:order-2 sm:w-80 md:w-96">
@@ -130,6 +104,7 @@ export function TopBar({
             aria-hidden
           />
           <Input
+            ref={inputRef}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -150,13 +125,18 @@ export function TopBar({
                 } else if (countryResults.length > 0) {
                   e.preventDefault();
                   const first = countryResults[0];
-                  const label = locale.startsWith("zh") ? first.nameZh : first.nameEn;
+                  const label = getCountryNameByIso3(
+                    first.isoA3,
+                    locale,
+                    locale.startsWith("zh") ? first.nameZh : first.nameEn,
+                  );
                   onSelectCountry(first.isoA3);
                   setQuery(label);
                   setOpen(false);
                 }
               } else if (e.key === "Escape") {
                 setOpen(false);
+                inputRef.current?.blur();
               }
             }}
             placeholder={
@@ -165,10 +145,13 @@ export function TopBar({
                 : tNav("searchPlaceholder")
             }
             aria-label={tCiv("searchCityCountryPlaceholder")}
-            className="h-9 border-0 bg-transparent pl-9 text-xs text-white placeholder:text-slate-400 shadow-none focus-visible:ring-0"
+            className="h-9 border-0 bg-transparent pl-9 pr-8 text-xs text-white placeholder:text-slate-400 shadow-none focus-visible:ring-0"
             aria-autocomplete="list"
             aria-expanded={open}
           />
+          <kbd className="pointer-events-none absolute right-2.5 hidden rounded border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 sm:inline-block">
+            /
+          </kbd>
         </div>
         {open && query.trim() && (
           <ul className="absolute mt-1.5 max-h-72 w-full overflow-auto rounded-lg border border-sky-400/25 bg-slate-950/95 py-1 shadow-2xl">
@@ -206,7 +189,11 @@ export function TopBar({
                   );
                 })}
                 {countryResults.map((c) => {
-                  const label = locale.startsWith("zh") ? c.nameZh : c.nameEn;
+                  const label = getCountryNameByIso3(
+                    c.isoA3,
+                    locale,
+                    locale.startsWith("zh") ? c.nameZh : c.nameEn,
+                  );
                   return (
                     <li key={c.isoA3}>
                       <button

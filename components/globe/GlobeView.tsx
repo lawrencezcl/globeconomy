@@ -25,6 +25,7 @@ import {
 } from "@/lib/choropleth";
 import { buildConstellationArcs } from "@/lib/constellation";
 import { choroplethValueForMetric } from "@/lib/deep";
+import { useDeepData } from "@/lib/use-deep-ready";
 import { getCapitalCoords } from "@/lib/capitals";
 import {
   heartbeatBpm,
@@ -136,6 +137,7 @@ export function GlobeView({
   onSelectCountry,
 }: GlobeViewProps) {
   const tCiv = useTranslations("civ");
+  const { revision: deepRevision } = useDeepData();
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   const featuresRef = useRef<CountryFeature[]>([]);
@@ -497,7 +499,7 @@ export function GlobeView({
     return { city: null, hex: null };
   }
 
-  const polygonsData = useMemo(() => features, [features]);
+  const polygonsData = useMemo(() => (deepRevision >= 0 ? [...features] : features), [features, deepRevision]);
   const showDayNight = dayNightEnabled && dayNightMat != null;
 
   return (

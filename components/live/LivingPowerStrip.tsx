@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { currencyForIso3 } from "@/lib/cinema/iso-currency";
 import { fetchUsdFxRates, type FxRatesPayload } from "@/lib/cinema/fetch-live";
 import { getDeepCountry } from "@/lib/deep";
+import { useDeepData } from "@/lib/use-deep-ready";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -17,12 +18,14 @@ type Props = {
 export function LivingPowerStrip({ isoA3, countryName, className }: Props) {
   const locale = useLocale();
   const t = useTranslations("cinema");
+  const { revision } = useDeepData();
   const [fx, setFx] = useState<FxRatesPayload | null>(null);
 
   const currency = useMemo(() => currencyForIso3(isoA3), [isoA3]);
   const deep = useMemo(
     () => (isoA3 ? getDeepCountry(isoA3) : null),
-    [isoA3],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isoA3, revision],
   );
 
   useEffect(() => {

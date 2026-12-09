@@ -1,4 +1,4 @@
-import { getDeepCountry } from "@/lib/deep";
+import { getDeepCountry } from "@/lib/deep-server";
 import { getCapitalCoords } from "@/lib/capitals";
 import { currencyForIso3 } from "@/lib/living-currency";
 import {
