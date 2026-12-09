@@ -166,8 +166,8 @@ function ExplorerView() {
 
   // H-1: Client-side URL state (zero Next useSearchParams() SSR bailout!)
   const [metric, setMetric] = useState<ChoroplethMetric>("gdpPerCapitaUsd");
-  const [year, setYear] = useState<number>(2025);
-  const [displayYear, setDisplayYear] = useState<number>(2025);
+  const [year, setYear] = useState<number>(2026);
+  const [displayYear, setDisplayYear] = useState<number>(2026);
   const [yearSwitching, setYearSwitching] = useState(false);
   const [compareIsos, setCompareIsos] = useState<string[]>([]);
   const [urlHydrated, setUrlHydrated] = useState(false);
@@ -434,7 +434,7 @@ function ExplorerView() {
 
   const years = useMemo(() => {
     const ys = availableYears(metric);
-    return ys.length > 0 ? ys : [2000, 2005, 2010, 2015, 2020, 2024, 2025];
+    return ys.length > 0 ? ys : [2000, 2005, 2010, 2015, 2020, 2025, 2026];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh when deep-index loads
   }, [metric, deepRevision]);
 

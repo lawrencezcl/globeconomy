@@ -24,16 +24,17 @@ export {
 } from "@/lib/deep-types";
 
 const DEFAULT_META: DeepMeta = {
-  fetchedAt: "2026-11-30T04:20:51.658Z",
+  fetchedAt: "2026-12-09T12:29:04.699Z",
   sources: [
-    "World Bank Open Data — World Development Indicators (WDI)",
+    "World Bank Open Data — World Development Indicators (WDI, 2000–2025 actuals)",
+    "International Monetary Fund — World Economic Outlook (October 2026: 2026 estimates & 2027–2028 projections)",
     "https://api.worldbank.org/v2/country/all/indicator/{id}",
   ],
   priceLevelNote:
     "priceLevel = (NY.GDP.PCAP.CD / NY.GDP.PCAP.PP.CD)×100 (USA≈100) as a PPP/price proxy.",
   disclaimer:
     "ICP category values are derived proxies; missing observations are left null.",
-  dateRange: "2000:2025",
+  dateRange: "2000:2026",
   countryCount: 218,
 };
 

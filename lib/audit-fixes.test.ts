@@ -110,3 +110,23 @@ test("H-1 URL deep-link state serializes and parses cleanly (including legacy pa
   assert.equal(legacy.metric, "priceLevel");
   assert.equal(legacy.year, 2022);
 });
+
+import { getDeepCountry as getServerCountry, getDeepMeta as getServerMeta, getRanking as getServerRanking } from "./deep-server";
+
+test("2026 macroeconomic dataset includes IMF WEO Oct 2026 data and 2027-2028 forecasts", () => {
+  const meta = getServerMeta();
+  assert.equal(meta.dateRange, "2000:2026");
+  const usa = getServerCountry("USA");
+  const chn = getServerCountry("CHN");
+  const jpn = getServerCountry("JPN");
+  assert.ok(usa && chn && jpn);
+  assert.equal(usa.year, 2026);
+  assert.equal(usa.gdpYear, 2026);
+  assert.ok((usa.gdpUsd ?? 0) > 3e13, "USA 2026 GDP > $30T");
+  assert.equal(chn.gdpYear, 2026);
+  assert.equal(jpn.gdpYear, 2026);
+  assert.ok(usa.forecasts.some((f) => f.year === 2027 && f.isForecast), "USA has 2027 IMF WEO forecast");
+  const top2026 = getServerRanking("gdpUsd", 2026, "desc", 5);
+  assert.equal(top2026[0]?.iso3, "USA");
+  assert.equal(top2026[1]?.iso3, "CHN");
+});

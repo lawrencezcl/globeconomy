@@ -99,7 +99,7 @@ export function CountryWorkbench({
   const localizedName = country
     ? getCountryNameByIso3(country.iso3, locale, country.name)
     : iso;
-  const latestYear = country?.year ?? 2025;
+  const latestYear = country?.year ?? 2026;
   const snapshotDate = meta.fetchedAt?.slice(0, 10) || LATEST_SNAPSHOT.date;
 
   const seriesLines: SeriesLine[] = useMemo(() => {

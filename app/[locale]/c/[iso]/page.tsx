@@ -58,7 +58,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   const iso3 = country.iso3.toUpperCase();
   const localizedName = getCountryNameByIso3(iso3, locale, country.name);
-  const year = country.year ?? country.gdpYear ?? country.gdpPerCapitaYear ?? 2025;
+  const year = country.year ?? country.gdpYear ?? country.gdpPerCapitaYear ?? 2026;
   return buildSeoMetadata({
     locale,
     subPath: `/c/${iso3}`,
@@ -89,8 +89,8 @@ export default async function CountryWorkbenchPage({ params }: Props) {
   const tMetrics = await getTranslations({ locale, namespace: "metrics" });
   const iso3 = country.iso3.toUpperCase();
   const localizedName = getCountryNameByIso3(iso3, locale, country.name);
-  const latestYear = country.year ?? country.gdpPerCapitaYear ?? 2025;
-  const snapshotDate = (meta.fetchedAt || "2026-11-30").slice(0, 10);
+  const latestYear = country.year ?? country.gdpPerCapitaYear ?? 2026;
+  const snapshotDate = (meta.fetchedAt || "2026-12-09").slice(0, 10);
 
   const datasetJsonLd = {
     "@context": "https://schema.org",
@@ -107,7 +107,7 @@ export default async function CountryWorkbenchPage({ params }: Props) {
     }),
     url: `${SITE_URL}/${locale}/c/${iso3}`,
     creator: { "@type": "Organization", name: "GlobeConomy", url: SITE_URL },
-    temporalCoverage: meta.dateRange ? meta.dateRange.replace(":", "/") : "2000/2025",
+    temporalCoverage: meta.dateRange ? meta.dateRange.replace(":", "/") : "2000/2026",
     variableMeasured: [
       { "@type": "PropertyValue", name: "GDP (current US$)" },
       { "@type": "PropertyValue", name: "GDP per capita, PPP (current international $)" },

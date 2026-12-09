@@ -33,7 +33,7 @@ const INDICATORS = {
   pppConversion: { id: "PA.NUS.PPP", field: "pppConversionFactor" },
 };
 
-const DATE_RANGE = "2018:2025";
+const DATE_RANGE = "2018:2026";
 const PER_PAGE = 20000;
 const BASE = "https://api.worldbank.org/v2";
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Build data/deep.json — WDI time series (2000:2025), labor/trade indicators,
- * derived price level, illustrative ICP category proxies, and forecast stubs.
- * Optionally refreshes data/economy.json latest snapshot.
+ * Build data/deep.json & data/economy.json:
+ * - World Bank WDI historical & latest actuals (2000:2026) across 12 indicators
+ * - Official IMF World Economic Outlook (October 2026 DataMapper API) for 2026 estimates,
+ *   2025 gap-fills where WDI lags, and official 2027–2028 forecasts (replacing old stubs).
  *
  * Usage: node scripts/build-deep.mjs
  */
@@ -41,66 +42,36 @@ const INDICATORS = {
   lifeExpectancy: { wdiId: "SP.DYN.LE00.IN", field: "lifeExpectancy" },
 };
 
-const DATE_RANGE = "2000:2025";
+/** Official IMF WEO DataMapper indicator mappings */
+const IMF_INDICATORS = {
+  gdpUsd: { imfId: "NGDPD", scale: 1e9, digits: 0 },
+  gdpGrowthPct: { imfId: "NGDP_RPCH", scale: 1, digits: 2 },
+  gdpPerCapitaUsd: { imfId: "NGDPDPC", scale: 1, digits: 1 },
+  gdpPerCapitaPppUsd: { imfId: "PPPPC", scale: 1, digits: 1 },
+  cpiInflationPct: { imfId: "PCPIPCH", scale: 1, digits: 2 },
+  population: { imfId: "LP", scale: 1e6, digits: 0 },
+  unemploymentPct: { imfId: "LUR", scale: 1, digits: 2 },
+  currentAccountPctGdp: { imfId: "BCA_NGDPD", scale: 1, digits: 2 },
+};
+
+const TARGET_YEAR = 2026;
+const DATE_RANGE = `2000:${TARGET_YEAR}`;
 const PER_PAGE = 20000;
 const BASE = "https://api.worldbank.org/v2";
+const IMF_BASE = "https://www.imf.org/external/datamapper/api/v1";
+const IMF_UA =
+  "GlobeConomy/1.0 (open-data research; +https://globeconomy.world)";
 
-/** Aggregate / non-country ISO3 codes to skip (shared with fetch-wdi.mjs) */
+/** Aggregate / non-country ISO3 codes to skip */
 const SKIP_ISO3 = new Set([
-  "AFE",
-  "AFW",
-  "ARB",
-  "CSS",
-  "CEB",
-  "EAR",
-  "EAS",
-  "EAP",
-  "TEA",
-  "EMU",
-  "ECS",
-  "ECA",
-  "TEC",
-  "EUU",
-  "FCS",
-  "HPC",
-  "HIC",
-  "IBD",
-  "IBT",
-  "IDB",
-  "IDX",
-  "IDA",
-  "LTE",
-  "LCN",
-  "LAC",
-  "TLA",
-  "LDC",
-  "LMY",
-  "LIC",
-  "LMC",
-  "MEA",
-  "MNA",
-  "TMN",
-  "MIC",
-  "NAC",
-  "INX",
-  "OED",
-  "OSS",
-  "PSS",
-  "PST",
-  "PRE",
-  "SST",
-  "SAS",
-  "TSA",
-  "SSF",
-  "SSA",
-  "TSS",
-  "UMC",
-  "WLD",
-  "",
+  "AFE", "AFW", "ARB", "CSS", "CEB", "EAR", "EAS", "EAP", "TEA", "EMU",
+  "ECS", "ECA", "TEC", "EUU", "FCS", "HPC", "HIC", "IBD", "IBT", "IDB",
+  "IDX", "IDA", "LTE", "LCN", "LAC", "TLA", "LDC", "LMY", "LIC", "LMC",
+  "MEA", "MNA", "TMN", "MIC", "NAC", "INX", "OED", "OSS", "PSS", "PST",
+  "PRE", "SST", "SAS", "TSA", "SSF", "SSA", "TSS", "UMC", "WLD", "",
 ]);
 
 const ICP_CATEGORIES = ["food", "housing", "transport", "health", "education"];
-
 const CATEGORY_SCALE = {
   food: 0.92,
   housing: 1.08,
@@ -110,10 +81,9 @@ const CATEGORY_SCALE = {
 };
 
 const PRICE_LEVEL_NOTE =
-  "ICP PLI (World=100) not fetched from WDI. priceLevel = (NY.GDP.PCAP.CD / NY.GDP.PCAP.PP.CD)×100 (USA≈100) as a PPP/price proxy.";
-
+  "priceLevel = (GDP per capita current US$ / GDP per capita PPP intl $) × 100 (USA = 100) derived from World Bank WDI (2000–2025) & IMF WEO (Oct 2026) for 2026.";
 const DISCLAIMER =
-  "ICP category values are illustrative_proxy_not_icp (deterministic offsets from derived price level). Forecast points (isForecast) are simple extrapolation stubs, not IMF WEO.";
+  "Historical actuals (2000–2025) from World Bank WDI; 2026 estimates, 2025 gap-fills, and 2027–2028 projections (isForecast) from IMF World Economic Outlook (October 2026). ICP category values are derived proxies; missing values stay null.";
 
 function round(n, digits = 2) {
   if (!Number.isFinite(n)) return null;
@@ -149,10 +119,40 @@ async function fetchIndicator(indicatorId) {
   return json[1];
 }
 
-/**
- * @param {unknown[]} rows
- * @returns {Map<string, { name: string; points: Map<number, number> }>}
- */
+async function fetchImfIndicator(imfId) {
+  const url = `${IMF_BASE}/${imfId}`;
+  const res = await fetch(url, {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": IMF_UA,
+    },
+  });
+  if (!res.ok) {
+    throw new Error(`IMF DataMapper ${imfId}: HTTP ${res.status}`);
+  }
+  const body = await res.json();
+  const raw = body?.values?.[imfId];
+  if (!raw || typeof raw !== "object") {
+    throw new Error(`IMF DataMapper ${imfId}: missing values`);
+  }
+  /** @type {Map<string, Map<number, number>>} */
+  const out = new Map();
+  for (const [iso, yearsObj] of Object.entries(raw)) {
+    const code = iso.toUpperCase();
+    if (!/^[A-Z]{3}$/.test(code) || SKIP_ISO3.has(code)) continue;
+    const pts = new Map();
+    for (const [yStr, val] of Object.entries(yearsObj || {})) {
+      const y = Number.parseInt(yStr, 10);
+      const n = Number(val);
+      if (Number.isFinite(y) && Number.isFinite(n)) {
+        pts.set(y, n);
+      }
+    }
+    if (pts.size > 0) out.set(code, pts);
+  }
+  return out;
+}
+
 function seriesByIso3(rows) {
   /** @type {Map<string, { name: string; points: Map<number, number> }>} */
   const map = new Map();
@@ -174,10 +174,6 @@ function seriesByIso3(rows) {
   return map;
 }
 
-/**
- * @param {Map<number, number>} points
- * @returns {{ year: number; value: number }[]}
- */
 function pointsToSeries(points, digits = 2) {
   return [...points.entries()]
     .sort((a, b) => a[0] - b[0])
@@ -221,26 +217,30 @@ function buildIcpCategories(iso3, priceLevel, year) {
   });
 }
 
-function buildForecastStubs(seriesByField) {
-  /** @type {object[]} */
+function buildImfForecasts(iso3, imfByField) {
   const forecasts = [];
-  const decay = 0.85;
-
-  for (const metricId of ["gdpGrowthPct", "cpiInflationPct"]) {
-    const series = seriesByField[metricId];
-    const latest = latestFromSeries(series);
-    if (!latest) continue;
-    let v = latest.value;
-    for (let i = 1; i <= 2; i++) {
-      const year = latest.year + i;
-      v = round(v * decay, 2);
+  const forecastFields = [
+    "gdpGrowthPct",
+    "cpiInflationPct",
+    "gdpPerCapitaUsd",
+    "unemploymentPct",
+    "currentAccountPctGdp",
+  ];
+  for (const field of forecastFields) {
+    const cfg = IMF_INDICATORS[field];
+    const pts = imfByField[field]?.get(iso3);
+    if (!pts) continue;
+    for (const y of [TARGET_YEAR + 1, TARGET_YEAR + 2]) {
+      const raw = pts.get(y);
+      if (raw == null) continue;
+      const v = round(raw * cfg.scale, cfg.digits);
       if (v == null) continue;
       forecasts.push({
-        metricId,
-        year,
+        metricId: field,
+        year: y,
         value: v,
         isForecast: true,
-        note: "Simple decay extrapolation stub; not IMF WEO.",
+        note: "IMF World Economic Outlook (October 2026) projection.",
       });
     }
   }
@@ -263,24 +263,12 @@ function snapshotFromSeries(iso3, name, seriesByField, priceLevelSeries) {
   const life = pick("lifeExpectancy");
   const pl = latestFromSeries(priceLevelSeries);
 
-  const yearCandidates = [
-    gdp,
-    growth,
-    gdppc,
-    gdppcPpp,
-    infl,
-    pop,
-    unemp,
-    lfp,
-    trade,
-    cab,
-    gni,
-    life,
-    pl,
+  const years = [
+    gdp, growth, gdppc, gdppcPpp, infl, pop, unemp, lfp, trade, cab, gni, life, pl,
   ]
     .filter(Boolean)
     .map((x) => x.year);
-  const year = yearCandidates.length ? Math.max(...yearCandidates) : null;
+  const year = years.length ? Math.max(...years) : TARGET_YEAR;
 
   return {
     iso3,
@@ -317,7 +305,6 @@ function snapshotFromSeries(iso3, name, seriesByField, priceLevelSeries) {
   };
 }
 
-/** Economy.json snapshot — subset compatible with existing EconomyRecord */
 function economyRecordFromDeep(snapshot) {
   return {
     iso3: snapshot.iso3,
@@ -345,32 +332,40 @@ function economyRecordFromDeep(snapshot) {
   };
 }
 
-async function loadEconomyFallback() {
-  try {
-    const raw = await readFile(ECONOMY_OUT, "utf8");
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
 async function main() {
-  console.log("Building deep WDI dataset (2000:2025)…");
+  console.log(`Building deep WDI + IMF WEO dataset (${DATE_RANGE})…`);
   const fetchedAt = new Date().toISOString();
   const errors = [];
 
   /** @type {Record<string, Map<string, { name: string; points: Map<number, number> }>>} */
   const rawByField = {};
-
   for (const [key, meta] of Object.entries(INDICATORS)) {
-    process.stdout.write(`  ${meta.wdiId} → ${meta.field}… `);
+    process.stdout.write(`  WDI ${meta.wdiId} → ${meta.field}… `);
     try {
       const rows = await fetchIndicator(meta.wdiId);
       rawByField[key] = seriesByIso3(rows);
       console.log(`${rawByField[key].size} countries`);
     } catch (err) {
-      errors.push(`${meta.wdiId}: ${err.message}`);
+      errors.push(`WDI ${meta.wdiId}: ${err.message}`);
       rawByField[key] = new Map();
+      console.log(`FAILED (${err.message})`);
+    }
+  }
+
+  /** @type {Record<string, Map<string, Map<number, number>>>} */
+  const imfByField = {};
+  for (const [field, cfg] of Object.entries(IMF_INDICATORS)) {
+    process.stdout.write(`  IMF WEO ${cfg.imfId} → ${field}… `);
+    try {
+      imfByField[field] = await fetchImfIndicator(cfg.imfId);
+      let count2026 = 0;
+      for (const pts of imfByField[field].values()) {
+        if (pts.has(TARGET_YEAR)) count2026++;
+      }
+      console.log(`${imfByField[field].size} countries (${count2026} with ${TARGET_YEAR})`);
+    } catch (err) {
+      errors.push(`IMF ${cfg.imfId}: ${err.message}`);
+      imfByField[field] = new Map();
       console.log(`FAILED (${err.message})`);
     }
   }
@@ -379,79 +374,59 @@ async function main() {
   for (const m of Object.values(rawByField)) {
     for (const iso of m.keys()) allIso.add(iso);
   }
-
   if (allIso.size === 0) {
-    const fallback = await loadEconomyFallback();
-    if (!fallback?.countries) {
-      throw new Error("No WDI data fetched and no economy.json fallback.");
-    }
-    console.warn("No fresh WDI rows; writing minimal deep.json from economy.json fallback.");
-    const countries = {};
-    for (const [iso, row] of Object.entries(fallback.countries)) {
-      const series = {};
-      const y = row.year ?? row.gdpYear ?? 2024;
-      if (row.gdpUsd != null) series.gdpUsd = [{ year: y, value: row.gdpUsd }];
-      if (row.gdpGrowthPct != null)
-        series.gdpGrowthPct = [{ year: y, value: row.gdpGrowthPct }];
-      if (row.gdpPerCapitaUsd != null)
-        series.gdpPerCapitaUsd = [{ year: y, value: row.gdpPerCapitaUsd }];
-      if (row.gdpPerCapitaPppUsd != null)
-        series.gdpPerCapitaPppUsd = [
-          { year: y, value: row.gdpPerCapitaPppUsd },
-        ];
-      if (row.cpiInflationPct != null)
-        series.cpiInflationPct = [{ year: y, value: row.cpiInflationPct }];
-      if (row.population != null)
-        series.population = [{ year: y, value: row.population }];
-      if (row.priceLevel != null)
-        series.priceLevel = [{ year: row.priceLevelYear ?? y, value: row.priceLevel }];
-      countries[iso] = {
-        ...row,
-        priceLevelKind: "derived_ppp_proxy",
-        series,
-        icpCategories: buildIcpCategories(iso, row.priceLevel, row.priceLevelYear ?? y),
-        forecasts: [],
-      };
-    }
-    const payload = {
-      meta: {
-        fetchedAt,
-        sources: ["World Bank Open Data — WDI (partial/fallback)"],
-        priceLevelNote: PRICE_LEVEL_NOTE,
-        disclaimer: DISCLAIMER,
-        dateRange: DATE_RANGE,
-        indicators: Object.fromEntries(
-          Object.entries(INDICATORS).map(([k, v]) => [k, v]),
-        ),
-        countryCount: Object.keys(countries).length,
-        errors,
-      },
-      countries,
-    };
-    await mkdir(path.dirname(DEEP_OUT), { recursive: true });
-    await writeFile(DEEP_OUT, JSON.stringify(payload, null, 2) + "\n", "utf8");
-    console.log(`Wrote ${DEEP_OUT} (fallback, ${payload.meta.countryCount} countries)`);
-    return;
+    throw new Error("No World Bank WDI data fetched — aborting build-deep.");
+  }
+
+  // Load existing deep.json names as nice fallback if needed
+  let existingCountries = {};
+  try {
+    const prev = JSON.parse(await readFile(DEEP_OUT, "utf8"));
+    existingCountries = prev?.countries || {};
+  } catch {
+    existingCountries = {};
   }
 
   /** @type {Record<string, object>} */
   const countries = {};
+  let countriesWith2026Gdp = 0;
 
   for (const iso3 of [...allIso].sort()) {
     const name =
       rawByField.gdpUsd?.get(iso3)?.name ||
       rawByField.population?.get(iso3)?.name ||
+      existingCountries[iso3]?.name ||
       iso3;
 
     /** @type {Record<string, { year: number; value: number }[]>} */
     const series = {};
 
     for (const [fieldKey, meta] of Object.entries(INDICATORS)) {
-      const entry = rawByField[fieldKey]?.get(iso3);
-      if (!entry?.points.size) continue;
+      const wdiEntry = rawByField[fieldKey]?.get(iso3);
+      const merged = new Map(wdiEntry?.points ?? []);
+
+      // Merge IMF WEO official 2025 gap-fills (if WDI lacks 2025) & 2026 estimates
+      const imfCfg = IMF_INDICATORS[fieldKey];
+      const imfPts = imfByField[fieldKey]?.get(iso3);
+      if (imfCfg && imfPts) {
+        for (const y of [2025, TARGET_YEAR]) {
+          if (!merged.has(y) && imfPts.has(y)) {
+            const val = imfPts.get(y) * imfCfg.scale;
+            if (Number.isFinite(val)) {
+              merged.set(y, val);
+            }
+          }
+        }
+      }
+
+      if (!merged.size) continue;
       const digits =
-        fieldKey === "gdpUsd" || fieldKey === "population" ? 0 : 2;
-      series[meta.field] = pointsToSeries(entry.points, digits);
+        fieldKey === "gdpUsd" || fieldKey === "population"
+          ? 0
+          : fieldKey === "gdpPerCapitaUsd" || fieldKey === "gdpPerCapitaPppUsd"
+            ? 1
+            : 2;
+      series[meta.field] = pointsToSeries(merged, digits);
     }
 
     const priceLevelSeries = derivePriceLevelSeries(
@@ -463,12 +438,14 @@ async function main() {
     }
 
     const snapshot = snapshotFromSeries(iso3, name, series, priceLevelSeries);
+    if (snapshot.gdpYear === TARGET_YEAR) countriesWith2026Gdp++;
+
     const icpCategories = buildIcpCategories(
       iso3,
       snapshot.priceLevel,
       snapshot.priceLevelYear ?? snapshot.year,
     );
-    const forecasts = buildForecastStubs(series);
+    const forecasts = buildImfForecasts(iso3, imfByField);
 
     countries[iso3] = {
       ...snapshot,
@@ -478,29 +455,29 @@ async function main() {
     };
   }
 
-  const payload = {
+  const deepPayload = {
     meta: {
       fetchedAt,
       sources: [
-        "World Bank Open Data — World Development Indicators (WDI)",
-        `${BASE}/country/all/indicator/{id}`,
+        "World Bank Open Data — World Development Indicators (WDI, 2000–2025 actuals)",
+        "https://api.worldbank.org/v2/country/all/indicator/{id}",
+        "International Monetary Fund — World Economic Outlook (October 2026 DataMapper API: 2026 estimates & 2027–2028 projections)",
+        "https://www.imf.org/external/datamapper/api/v1/{id}",
       ],
       priceLevelNote: PRICE_LEVEL_NOTE,
       disclaimer: DISCLAIMER,
       dateRange: DATE_RANGE,
-      indicators: Object.fromEntries(
-        Object.entries(INDICATORS).map(([k, v]) => [k, v]),
-      ),
+      indicators: INDICATORS,
       countryCount: Object.keys(countries).length,
-      errors: errors.length ? errors : undefined,
+      ...(errors.length ? { errors } : {}),
     },
     countries,
   };
 
   await mkdir(path.dirname(DEEP_OUT), { recursive: true });
-  await writeFile(DEEP_OUT, JSON.stringify(payload, null, 2) + "\n", "utf8");
+  await writeFile(DEEP_OUT, JSON.stringify(deepPayload, null, 2) + "\n", "utf8");
   console.log(
-    `Wrote ${DEEP_OUT} (${payload.meta.countryCount} countries, ${Object.keys(INDICATORS).length + 1} metric series incl. priceLevel)`,
+    `Wrote ${DEEP_OUT} (${deepPayload.meta.countryCount} countries, ${countriesWith2026Gdp} with ${TARGET_YEAR} GDP)`,
   );
 
   const economyCountries = {};
@@ -509,7 +486,7 @@ async function main() {
   }
   const economyPayload = {
     meta: {
-      source: "World Bank Open Data — World Development Indicators (WDI)",
+      source: "World Bank WDI (2000–2025) + IMF World Economic Outlook (Oct 2026)",
       api: `${BASE}/country/all/indicator/{id}`,
       fetchedAt,
       dateRange: DATE_RANGE,
@@ -525,7 +502,6 @@ async function main() {
     "utf8",
   );
   console.log(`Updated ${ECONOMY_OUT} (${economyPayload.meta.countryCount} countries)`);
-
   if (errors.length) {
     console.warn("Partial fetch errors:\n  " + errors.join("\n  "));
   }

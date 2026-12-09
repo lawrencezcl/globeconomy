@@ -104,7 +104,7 @@ export function CompareStudio({
     );
   }
 
-  const year = countries[0]?.year ?? countries[0]?.gdpPerCapitaYear ?? 2025;
+  const year = countries[0]?.year ?? countries[0]?.gdpPerCapitaYear ?? 2026;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">

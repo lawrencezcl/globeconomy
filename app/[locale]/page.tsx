@@ -27,7 +27,7 @@ export default async function HomePage({ params }: Props) {
   setRequestLocale(locale);
   const tMeta = await getTranslations({ locale, namespace: "meta" });
   const tLegal = await getTranslations({ locale, namespace: "legal" });
-  const topGdp = getRanking("gdpUsd", 2025, "desc", 12);
+  const topGdp = getRanking("gdpUsd", 2026, "desc", 12);
 
   const webSiteJsonLd = {
     "@context": "https://schema.org",
