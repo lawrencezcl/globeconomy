@@ -599,5 +599,23 @@
     "copied": "已复制",
     "updatingYear": "正在切换地图年份…",
     "shareView": "复制视图链接"
+  },
+  "geo": {
+    "bannerLabel": "你的所在地",
+    "locatedAs": "看起来你在 {place}",
+    "placeWithCity": "{city} · {country}",
+    "accuracyNote": "来自网络边缘估算，非 GPS。确认后打开本国经济，或点亮地图上的所在地。",
+    "confirmHome": "就是这里 · 打开",
+    "lightUp": "点亮我所在地",
+    "alreadyLit": "今日已点亮",
+    "changeCountry": "不是这里",
+    "dismiss": "关闭",
+    "snapshotTitle": "你所在经济体此刻",
+    "snapshotPercentile": "当前地图指标全球分位：{value}",
+    "openLiving": "此刻生活",
+    "openWorkbench": "工作台",
+    "presenceToast": "集体点亮",
+    "litThanks": "已点亮你的所在地，感谢加入。",
+    "presenceHint": "今日全球已点亮 {count} 次"
   }
 }

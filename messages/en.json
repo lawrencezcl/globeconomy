@@ -599,5 +599,23 @@
     "copied": "Copied",
     "updatingYear": "Updating map year…",
     "shareView": "Copy view link"
+  },
+  "geo": {
+    "bannerLabel": "Your location",
+    "locatedAs": "Looks like you’re in {place}",
+    "placeWithCity": "{city}, {country}",
+    "accuracyNote": "Estimated from network edge—not GPS. Confirm to open your economy, or light up the map.",
+    "confirmHome": "That’s me — open",
+    "lightUp": "Light up my place",
+    "alreadyLit": "Already lit today",
+    "changeCountry": "Wrong place",
+    "dismiss": "Dismiss",
+    "snapshotTitle": "Your economy right now",
+    "snapshotPercentile": "World percentile on the map metric: {value}",
+    "openLiving": "Living now",
+    "openWorkbench": "Workbench",
+    "presenceToast": "Collective light",
+    "litThanks": "You’re on the map — thanks for lighting up.",
+    "presenceHint": "{count} lights today worldwide"
   }
 }

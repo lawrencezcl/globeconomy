@@ -71,6 +71,10 @@ type GlobeViewProps = {
   locale: string;
   selectedIsoA3: string | null;
   pulseHighlightIso?: string | null;
+  /** Confirmed / suggested home country — soft rim, not selection. */
+  homeIsoA3?: string | null;
+  /** Opt-in collective lights: ISO3 → 0–1 glow strength. */
+  presenceGlow?: Record<string, number>;
   compareIsos: string[];
   metric: ChoroplethMetric;
   year?: number;
@@ -105,10 +109,29 @@ type GlobeViewProps = {
   }) => void;
 };
 
+function blendPresenceGlow(base: string, strength: number): string {
+  if (strength <= 0.02) return base;
+  const m = base.match(
+    /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)/i,
+  );
+  if (!m) return base;
+  const t = Math.min(1, strength);
+  const r = Math.round(Number(m[1]) * (1 - t * 0.35) + 251 * t * 0.55);
+  const g = Math.round(Number(m[2]) * (1 - t * 0.35) + 191 * t * 0.55);
+  const b = Math.round(Number(m[3]) * (1 - t * 0.35) + 36 * t * 0.45);
+  const a = Math.min(
+    0.78,
+    (m[4] != null ? Number(m[4]) : 0.55) + t * 0.22,
+  );
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
 export function GlobeView({
   locale,
   selectedIsoA3,
   pulseHighlightIso = null,
+  homeIsoA3 = null,
+  presenceGlow = {},
   compareIsos,
   metric,
   year,
@@ -644,6 +667,13 @@ export function GlobeView({
               year,
               pulseHighlightIso,
             );
+            if (homeIsoA3 && iso === homeIsoA3 && iso !== selectedIsoA3) {
+              base = "rgba(125, 211, 252, 0.58)";
+            }
+            const glow = presenceGlow[iso] ?? 0;
+            if (glow > 0.02 && iso !== selectedIsoA3) {
+              base = blendPresenceGlow(base, glow);
+            }
             if (heartbeatEnabled) {
               const pf = pulseFactor(iso, pulsePhase, year, reducedMotion);
               const boost = heartbeatEmissiveBoost(iso, year);
@@ -658,6 +688,9 @@ export function GlobeView({
           }
           polygonStrokeColor={(d) => {
             const iso = resolveIsoA3((d as CountryFeature).properties || {});
+            if (homeIsoA3 && iso === homeIsoA3) {
+              return "rgba(186, 230, 253, 0.85)";
+            }
             if (hoveredPolygonIso && iso === hoveredPolygonIso) {
               return "rgba(125, 211, 252, 0.9)";
             }
@@ -672,7 +705,10 @@ export function GlobeView({
             if (iso === selectedIsoA3) alt = 0.015;
             else if (hoveredPolygonIso && iso === hoveredPolygonIso) alt = 0.011;
             else if (pulseHighlightIso && iso === pulseHighlightIso) alt = 0.012;
+            else if (homeIsoA3 && iso === homeIsoA3) alt = 0.011;
             else if (compareIsos.includes(iso)) alt = 0.01;
+            const glow = presenceGlow[iso] ?? 0;
+            if (glow > 0) alt += glow * 0.008;
             if (heartbeatEnabled) {
               const pf = pulseFactor(iso, pulsePhase, year, reducedMotion);
               alt *= 0.85 + pf * 0.35;

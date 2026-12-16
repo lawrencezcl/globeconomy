@@ -55,6 +55,18 @@ import { CivLensLegendDock } from "@/components/civ/CivLensLegendDock";
 import type { CommandCenterTab } from "@/components/live/CommandCenterDock";
 import type { ContinuousScaleStats } from "@/lib/civ/lenses";
 import type { CivCity, CivHexTile, CivLensId } from "@/lib/civ/types";
+import { HomeCountryBanner } from "@/components/geo/HomeCountryBanner";
+import { LocalEconomySnapshot } from "@/components/geo/LocalEconomySnapshot";
+import { PresenceToasts } from "@/components/geo/PresenceToasts";
+import {
+  fetchVisitorGeo,
+  lightMyCountry,
+  persistHomeChoice,
+  readHomeDecided,
+  readStoredHomeIso,
+  usePresenceFeed,
+  type GeoMeResponse,
+} from "@/lib/geo/presence-client";
 
 // P0-6: Code-split heavy 3D, charts, markets, and modal panels out of initial client bundle
 const GlobeView = dynamic(
@@ -137,12 +149,30 @@ function ExplorerView() {
   const tLiveOps = useTranslations("liveOps");
   const tLegal = useTranslations("legal");
   const tAudit = useTranslations("audit");
+  const tGeo = useTranslations("geo");
   const { revision: deepRevision } = useDeepData();
   const { ready: webglReady, useGlobe, isSoftwareGl } = useWebGlCapability();
 
   const [countries, setCountries] = useState<CountrySummary[]>([]);
   const [selectedIsoA3, setSelectedIsoA3] = useState<string | null>(null);
   const [selectedName, setSelectedName] = useState<string | null>(null);
+  const [visitorGeo, setVisitorGeo] = useState<GeoMeResponse | null>(null);
+  const [homeIsoA3, setHomeIsoA3] = useState<string | null>(null);
+  const [showHomeBanner, setShowHomeBanner] = useState(false);
+  const [showSnapshot, setShowSnapshot] = useState(false);
+  const [lighting, setLighting] = useState(false);
+  const [litThanks, setLitThanks] = useState(false);
+  const {
+    glow: presenceGlow,
+    totalLitToday,
+    latestLight,
+    lit,
+    markLit,
+    refresh: refreshPresence,
+    setGlow,
+    setDayCounts,
+    setTotalLitToday,
+  } = usePresenceFeed(true);
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelSide, setPanelSide] = useState<"right" | "bottom">("right");
   const [mode, setMode] = useState<ExploreMode>("explore");
@@ -502,6 +532,127 @@ function ExplorerView() {
     [countries, locale],
   );
 
+  const resolveCountryName = useCallback(
+    (isoA3: string, fallback?: string | null) => {
+      return getCountryNameByIso3(
+        isoA3,
+        locale,
+        fallback ||
+          (() => {
+            const found = countries.find((c) => c.isoA3 === isoA3);
+            if (!found) return isoA3;
+            return locale.startsWith("zh") ? found.nameZh : found.nameEn;
+          })(),
+      );
+    },
+    [countries, locale],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const geo = await fetchVisitorGeo();
+        if (cancelled) return;
+        setVisitorGeo(geo);
+        const stored = readStoredHomeIso();
+        const decided = readHomeDecided();
+        if (stored) {
+          setHomeIsoA3(stored);
+          setShowSnapshot(true);
+          void refreshPresence(stored);
+          if (!decided && geo.iso3) setShowHomeBanner(true);
+          return;
+        }
+        if (geo.iso3 && !pendingFocusIsoRef.current) {
+          setHomeIsoA3(geo.iso3);
+          setShowHomeBanner(true);
+          setSelectedIsoA3(geo.iso3);
+          setSelectedName(
+            getCountryNameByIso3(geo.iso3, locale, geo.countryName || geo.iso3),
+          );
+          void refreshPresence(geo.iso3);
+        }
+      } catch {
+        /* geo optional */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!litThanks) return;
+    const id = window.setTimeout(() => setLitThanks(false), 4200);
+    return () => window.clearTimeout(id);
+  }, [litThanks]);
+
+  const confirmHome = useCallback(() => {
+    const iso = homeIsoA3 || visitorGeo?.iso3;
+    if (!iso) return;
+    const name = resolveCountryName(iso, visitorGeo?.countryName);
+    persistHomeChoice(iso, true);
+    setHomeIsoA3(iso);
+    setShowHomeBanner(false);
+    setShowSnapshot(true);
+    selectByIso(iso, name);
+    void refreshPresence(iso);
+  }, [
+    homeIsoA3,
+    visitorGeo,
+    resolveCountryName,
+    selectByIso,
+    refreshPresence,
+  ]);
+
+  const dismissHomeBanner = useCallback(() => {
+    persistHomeChoice(homeIsoA3, true);
+    setShowHomeBanner(false);
+  }, [homeIsoA3]);
+
+  const changeHomeCountry = useCallback(() => {
+    setShowHomeBanner(false);
+    setShowSnapshot(false);
+    setCommandOpen(true);
+  }, []);
+
+  const onLightHome = useCallback(async () => {
+    const iso = homeIsoA3 || visitorGeo?.iso3;
+    if (!iso || lit || lighting) return;
+    setLighting(true);
+    try {
+      const result = await lightMyCountry(iso);
+      markLit();
+      if (result.snapshot?.glow) setGlow(result.snapshot.glow);
+      if (result.snapshot?.dayCounts) setDayCounts(result.snapshot.dayCounts);
+      if (result.snapshot?.totalLitToday != null) {
+        setTotalLitToday(result.snapshot.totalLitToday);
+      }
+      if (!result.alreadyLit) setLitThanks(true);
+      if (!homeIsoA3) {
+        persistHomeChoice(iso, true);
+        setHomeIsoA3(iso);
+      }
+      setShowSnapshot(true);
+      setShowHomeBanner(false);
+    } catch {
+      /* ignore */
+    } finally {
+      setLighting(false);
+    }
+  }, [
+    homeIsoA3,
+    visitorGeo,
+    lit,
+    lighting,
+    markLit,
+    setGlow,
+    setDayCounts,
+    setTotalLitToday,
+  ]);
+
   // Apply deep-linked ?focus=ISO once countries arrive
   useEffect(() => {
     if (!pendingFocusIsoRef.current || countries.length === 0) return;
@@ -591,6 +742,8 @@ function ExplorerView() {
           locale={locale}
           selectedIsoA3={selectedIsoA3}
           pulseHighlightIso={latestPulseIso3}
+          homeIsoA3={homeIsoA3}
+          presenceGlow={presenceGlow}
           compareIsos={compareIsos}
           metric={metric}
           year={year}
@@ -642,13 +795,70 @@ function ExplorerView() {
 
       <LiveTicker className="absolute inset-x-0 bottom-0 z-50" />
       <PulseToasts />
+      <PresenceToasts latest={latestLight} suppressIso={lit ? homeIsoA3 : null} />
 
       <TopBar
         countries={countries}
         cities={civCities}
-        onSelectCountry={(iso) => selectByIso(iso)}
+        onSelectCountry={(iso) => {
+          selectByIso(iso);
+          if (!readHomeDecided()) {
+            persistHomeChoice(iso, true);
+            setHomeIsoA3(iso);
+            setShowHomeBanner(false);
+            setShowSnapshot(true);
+            void refreshPresence(iso);
+          }
+        }}
         onSelectCity={selectCity}
       />
+
+      {showHomeBanner && (homeIsoA3 || visitorGeo?.iso3) && (
+        <HomeCountryBanner
+          countryName={resolveCountryName(
+            homeIsoA3 || visitorGeo!.iso3!,
+            visitorGeo?.countryName,
+          )}
+          iso3={(homeIsoA3 || visitorGeo?.iso3)!}
+          city={visitorGeo?.city}
+          source={visitorGeo?.source ?? "none"}
+          lit={lit}
+          lighting={lighting}
+          onConfirm={confirmHome}
+          onLight={() => void onLightHome()}
+          onChange={changeHomeCountry}
+          onDismiss={dismissHomeBanner}
+        />
+      )}
+
+      {showSnapshot && homeIsoA3 && !showHomeBanner && !panelOpen && (
+        <LocalEconomySnapshot
+          iso3={homeIsoA3}
+          countryName={resolveCountryName(
+            homeIsoA3,
+            visitorGeo?.countryName,
+          )}
+          year={year}
+          metric={metric}
+          onOpenLiving={() => openCommandCenter("living")}
+          onOpenWorkbench={() => router.push(`/c/${homeIsoA3}`)}
+        />
+      )}
+
+      {litThanks && (
+        <div
+          role="status"
+          className="pointer-events-none absolute left-1/2 top-20 z-50 -translate-x-1/2 rounded-lg border border-amber-400/35 bg-amber-950/85 px-4 py-2 text-xs text-amber-50 shadow-lg backdrop-blur-md"
+        >
+          {tGeo("litThanks")}
+        </div>
+      )}
+
+      {totalLitToday > 0 && !showHomeBanner && (
+        <p className="pointer-events-none absolute bottom-[5.5rem] left-1/2 z-20 hidden -translate-x-1/2 text-[10px] text-zinc-500 sm:block">
+          {tGeo("presenceHint", { count: totalLitToday })}
+        </p>
+      )}
 
       {selectedIsoA3 && selectedName && !selectedCity && (
         <HudStatStrip
@@ -666,7 +876,16 @@ function ExplorerView() {
           countries={countries}
           metric={metric}
           selectedIsoA3={selectedIsoA3}
-          onSelectCountry={(iso, name) => selectByIso(iso, name)}
+          onSelectCountry={(iso, name) => {
+            selectByIso(iso, name);
+            if (!readHomeDecided() || showHomeBanner) {
+              persistHomeChoice(iso, true);
+              setHomeIsoA3(iso);
+              setShowHomeBanner(false);
+              setShowSnapshot(true);
+              void refreshPresence(iso);
+            }
+          }}
           onMetricChange={handleMetricChange}
           onApplyInsight={applyInsight}
           onOpenRankings={() => setRankingsOpen(true)}
